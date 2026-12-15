@@ -97,6 +97,7 @@ ARM64_BR_X16 = 0xD61F0200
 ARM64_BR_X17 = 0xD61F0220
 ARM64_MOV_X0_ZERO = 0xD2800000
 ARM64_STR_WZR_X1 = 0xB900003F
+ARM64_NOP = 0xD503201F
 
 # `_load_all_fmod_plugins` is declared as
 #     int *load_all_fmod_plugins(int **plugins, int *count);
@@ -109,9 +110,21 @@ ARM64_STR_WZR_X1 = 0xB900003F
 # *count, so the caller loops over uninitialised stack and then frees a stack
 # pointer -- that is the launch crash introduced by v14. Returning (NULL, 0)
 # makes the caller skip the loop and free(NULL).
-NEUTRALISED_STUB = (ARM64_MOV_X0_ZERO, ARM64_STR_WZR_X1, ARM64_RET)
+NEUTRALISED_STUB_FMOD_PLUGINS = (ARM64_MOV_X0_ZERO, ARM64_STR_WZR_X1, ARM64_RET)
+
+# For any other custom `--missing` symbol we do NOT know whether x1 is a valid
+# writable `int *` out-parameter (writing through x1 could dereference NULL or
+# corrupt caller memory). Neutralise those safely with `return 0;`.
+NEUTRALISED_STUB_RET_ZERO = (ARM64_MOV_X0_ZERO, ARM64_NOP, ARM64_RET)
+NEUTRALISED_STUBS = (NEUTRALISED_STUB_FMOD_PLUGINS, NEUTRALISED_STUB_RET_ZERO)
 
 DEFAULT_MISSING = ("_load_all_fmod_plugins",)
+
+
+def expected_stub_for(symbol_name):
+    if symbol_name == "_load_all_fmod_plugins":
+        return NEUTRALISED_STUB_FMOD_PLUGINS
+    return NEUTRALISED_STUB_RET_ZERO
 
 
 def uleb(d, i):
@@ -143,7 +156,8 @@ def sleb(d, i):
 class MachO:
     def __init__(self, path):
         self.path = path
-        self.data = bytearray(open(path, "rb").read())
+        with open(path, "rb") as fh:
+            self.data = bytearray(fh.read())
         magic = struct.unpack_from("<I", self.data, 0)[0]
         if magic != MH_MAGIC_64:
             raise SystemExit(
@@ -323,6 +337,16 @@ def slot_vmaddrs(m, rec):
     return out
 
 
+POINTER_SECTIONS = (
+    "__DATA,__got",
+    "__DATA_CONST,__got",
+    "__AUTH,__got",
+    "__AUTH_CONST,__got",
+    "__DATA,__la_symbol_ptr",
+    "__DATA_CONST,__la_symbol_ptr",
+)
+
+
 def indirect_symbols(m):
     """Return [(section_key, index, symbol_name_or_None)] in table order.
 
@@ -337,9 +361,10 @@ def indirect_symbols(m):
     nindirect = m.dysymtab[13]
     out = []
     cursor = 0
-    for key, stride in (("__TEXT,__stubs", 12), ("__TEXT,__auth_stubs", 12),
-                        ("__DATA,__got", POINTER_SIZE),
-                        ("__DATA,__la_symbol_ptr", POINTER_SIZE)):
+    table_specs = (("__TEXT,__stubs", 12), ("__TEXT,__auth_stubs", 12)) + tuple(
+        (sec_key, POINTER_SIZE) for sec_key in POINTER_SECTIONS
+    )
+    for key, stride in table_specs:
         sec = m.sections.get(key)
         if not sec:
             continue
@@ -361,7 +386,7 @@ def indirect_symbols(m):
 def slot_of_symbol(m, indirect):
     """symbol name -> slot vmaddr, for the pointer tables a stub can use."""
     out = {}
-    for key in ("__DATA,__got", "__DATA,__la_symbol_ptr"):
+    for key in POINTER_SECTIONS:
         sec = m.sections.get(key)
         if not sec:
             continue
@@ -395,7 +420,7 @@ def stub_slot(m, key, index, indirect, sym_slots):
             page_delta -= 1 << 33
         page = (sec["addr"] + index * 12 & ~0xFFF) + page_delta
         return page + ((insn1 >> 10) & 0xFFF) * POINTER_SIZE
-    if (insn0, insn1, insn2) == NEUTRALISED_STUB:
+    if (insn0, insn1, insn2) in NEUTRALISED_STUBS:
         name = stub_name_map(m, indirect).get((key, index))
         if name and name in sym_slots:
             return sym_slots[name][0]
@@ -422,9 +447,9 @@ def stubs_pointing_at(m, slot_addrs):
     return found
 
 
-def stub_is_neutralised(m, stub_off):
-    """True when the 12 bytes at `stub_off` are the (NULL, 0) triple."""
-    return struct.unpack_from("<III", m.data, stub_off) == NEUTRALISED_STUB
+def stub_is_neutralised(m, stub_off, expected_stub):
+    """True when the 12 bytes at `stub_off` match `expected_stub`."""
+    return struct.unpack_from("<III", m.data, stub_off) == expected_stub
 
 
 def run(path, check_only, missing, patch_stubs):
@@ -437,11 +462,12 @@ def run(path, check_only, missing, patch_stubs):
     by_name = {}
     for r in flat:
         by_name.setdefault(r["name"], []).extend(slot_vmaddrs(m, r))
-    missing_slots = set()
+    missing_slots = {}
     unknown = []
     for sym in missing:
         if sym in by_name:
-            missing_slots.update(by_name[sym])
+            for slot in by_name[sym]:
+                missing_slots[slot] = sym
         else:
             unknown.append(sym)
     if unknown:
@@ -449,11 +475,15 @@ def run(path, check_only, missing, patch_stubs):
             "%s: --missing symbol(s) not bound in the flat namespace: %s"
             % (base, ", ".join(unknown))
         )
-    stubs = stubs_pointing_at(m, missing_slots) if patch_stubs else {}
+    stubs = stubs_pointing_at(m, set(missing_slots.keys())) if patch_stubs else {}
 
     if check_only:
         weak = len(flat) - len(strong)
-        live = [a for a in stubs if not stub_is_neutralised(m, stubs[a])]
+        live = [
+            a for a in stubs
+            if not stub_is_neutralised(m, stubs[a], expected_stub_for(missing_slots[a]))
+        ]
+        nostub = [slot for slot in sorted(missing_slots) if patch_stubs and slot not in stubs]
         print("%s: flat binds=%d weak=%d strong=%d guarded stubs=%d/%d"
               % (base, len(flat), weak, len(strong), len(stubs) - len(live),
                  len(missing_slots)))
@@ -461,13 +491,12 @@ def run(path, check_only, missing, patch_stubs):
             print("  STRONG %-46s %-4s 0x%x"
                   % (r["name"], r["stream"], r["flags_off"]))
         for addr in live:
-            print("  STUB   not neutralised at 0x%x (slot 0x%x)"
-                  % (stubs[addr], addr))
-        for slot in sorted(missing_slots):
-            if slot not in stubs:
-                print("  NOSTUB slot 0x%x has no __stubs entry to neutralise" % slot)
-                return 0, 1
-        return 0, len(strong) + len(live)
+            print("  STUB   not neutralised at 0x%x (slot 0x%x, sym=%s)"
+                  % (stubs[addr], addr, missing_slots[addr]))
+        for slot in nostub:
+            print("  NOSTUB slot 0x%x (%s) has no __stubs entry to neutralise"
+                  % (slot, missing_slots[slot]))
+        return 0, len(strong) + len(live) + len(nostub)
 
     patched_flags = 0
     for r in strong:
@@ -484,17 +513,22 @@ def run(path, check_only, missing, patch_stubs):
 
     patched_stubs = 0
     for slot, stub_off in sorted(stubs.items()):
-        # Overwrite all 12 bytes: return NULL and write 0 through the count
-        # pointer. Leaving the original adrp+ldr in place is what lets a
-        # second run re-derive which slot this stub guarded.
-        if stub_is_neutralised(m, stub_off):
+        sym_name = missing_slots[slot]
+        stub_insns = expected_stub_for(sym_name)
+        if stub_is_neutralised(m, stub_off, stub_insns):
             continue
-        struct.pack_into("<III", m.data, stub_off, *NEUTRALISED_STUB)
+        struct.pack_into("<III", m.data, stub_off, *stub_insns)
         patched_stubs += 1
-        print("  stub  (NULL,0) @0x%x (slot 0x%x)" % (stub_off, slot))
+        kind = "(NULL,0)" if stub_insns == NEUTRALISED_STUB_FMOD_PLUGINS else "(0)"
+        print("  stub  %s @0x%x (slot 0x%x, sym=%s)" % (kind, stub_off, slot, sym_name))
 
     if patched_flags or patched_stubs:
-        open(path, "wb").write(m.data)
+        mode = os.stat(path).st_mode
+        tmp = path + ".tmp"
+        with open(tmp, "wb") as fh:
+            fh.write(m.data)
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
     print("%s: %d flat bind(s), %d flag(s) weakened, %d stub(s) neutralised"
           % (base, len(flat), patched_flags, patched_stubs))
     return patched_flags + patched_stubs, 0

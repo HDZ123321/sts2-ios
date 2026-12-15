@@ -68,14 +68,11 @@ public static class ScryCmd
 			}
 		}
 
-		foreach (CardModel card in discarded)
+		if (discarded.Count > 0)
 		{
-			CardPile? discardPile = CardPile.Get(PileType.Discard, player);
-			discardPile?.AddInternal(card, -1, true);
-			if (drawPile.Cards.Contains(card))
-			{
-				drawPile.RemoveInternal(card, true);
-			}
+			// Remove from DrawPile before adding to DiscardPile (via CardPileCmd.Add) so
+			// CombatManager.StateTracker stays subscribed and pile UI counters + visuals update.
+			await CardPileCmd.Add(discarded, PileType.Discard);
 		}
 
 		await Dispatch(choiceContext, player, scryAmount, discarded.Count, seen, discarded);
@@ -89,26 +86,27 @@ public static class ScryCmd
 		{
 			return current;
 		}
-		foreach (RelicModel relic in player.Relics)
-		{
-			if (relic is IModifyScryAmount modifier)
-			{
-				current = modifier.ModifyScryAmount(player, current);
-			}
-		}
+		HashSet<AbstractModel> visited = new HashSet<AbstractModel>();
 		try
 		{
 			foreach (AbstractModel model in combatState.IterateHookListeners())
 			{
-				if (model is IModifyScryAmount modifier2)
+				if (visited.Add(model) && model is IModifyScryAmount modifier)
 				{
-					current = modifier2.ModifyScryAmount(player, current);
+					current = modifier.ModifyScryAmount(player, current);
 				}
 			}
 		}
 		catch (InvalidOperationException)
 		{
-			// Not in combat after all; the relic pass above is enough.
+			// Fallback when combat state listeners cannot be enumerated.
+		}
+		foreach (RelicModel relic in player.Relics)
+		{
+			if (visited.Add(relic) && relic is IModifyScryAmount modifier2)
+			{
+				current = modifier2.ModifyScryAmount(player, current);
+			}
 		}
 		return current;
 	}

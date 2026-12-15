@@ -80,13 +80,35 @@ public static class MobileDevice
 	public static bool IsTablet => DeviceFormFactor == FormFactor.Tablet;
 
 	/// <summary>
-	/// The physical pixel size of the primary screen.
+	/// The current physical pixel size of the game window (falling back to the primary screen).
+	/// Queried dynamically on mobile so portrait launch frames, rotation, and iPad Split View /
+	/// Stage Manager resizes never leave touch-target sizing or font oversampling stuck on stale values.
 	/// </summary>
 	public static Vector2I ScreenSize
 	{
 		get
 		{
 			Probe();
+			if (!IsMobile)
+			{
+				return _screenSize;
+			}
+			try
+			{
+				Vector2I windowSize = DisplayServer.WindowGetSize();
+				if (windowSize.X > 0 && windowSize.Y > 0)
+				{
+					return windowSize;
+				}
+				Vector2I screenSize = DisplayServer.ScreenGetSize(DisplayServer.GetPrimaryScreen());
+				if (screenSize.X > 0 && screenSize.Y > 0)
+				{
+					return screenSize;
+				}
+			}
+			catch (Exception)
+			{
+			}
 			return _screenSize;
 		}
 	}

@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Threading.Tasks;
 using Godot;
+using Godot.Bridge;
+using Godot.NativeInterop;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Logging;
@@ -45,6 +48,23 @@ public partial class GdModHost : Node
 
 	private readonly List<Node> _instances = new List<Node>();
 
+	private bool _cleanedUp;
+
+	private Callable? _treeExitingCallable;
+
+	public new class MethodName : Node.MethodName
+	{
+		public new static readonly StringName _ExitTree = "_ExitTree";
+	}
+
+	public new class PropertyName : Node.PropertyName
+	{
+	}
+
+	public new class SignalName : Node.SignalName
+	{
+	}
+
 	/// <summary>Mod instances that attached successfully, in load order.</summary>
 	public IReadOnlyList<Node> Instances => _instances;
 
@@ -75,6 +95,11 @@ public partial class GdModHost : Node
 	public void Start()
 	{
 		GdModRuntime.ModRoot = this;
+		if (!_treeExitingCallable.HasValue)
+		{
+			_treeExitingCallable = Callable.From(Shutdown);
+			Connect(Node.SignalName.TreeExiting, _treeExitingCallable.Value);
+		}
 		InstallApi();
 		SubscribeHooks();
 		SubscribeLifecycle();
@@ -359,8 +384,18 @@ public partial class GdModHost : Node
 		}
 	}
 
-	public override void _ExitTree()
+	public void Shutdown()
 	{
+		if (_cleanedUp)
+		{
+			return;
+		}
+		_cleanedUp = true;
+		if (_treeExitingCallable.HasValue && IsConnected(Node.SignalName.TreeExiting, _treeExitingCallable.Value))
+		{
+			Disconnect(Node.SignalName.TreeExiting, _treeExitingCallable.Value);
+		}
+		_treeExitingCallable = null;
 		UnsubscribeLifecycle();
 		foreach (Node node in _instances)
 		{
@@ -371,5 +406,52 @@ public partial class GdModHost : Node
 		}
 		_instances.Clear();
 		GdModRuntime.Clear();
+	}
+
+	public override void _ExitTree()
+	{
+		Shutdown();
+	}
+
+	[EditorBrowsable(EditorBrowsableState.Never)]
+	internal static List<MethodInfo> GetGodotMethodList()
+	{
+		List<MethodInfo> list = new List<MethodInfo>(1);
+		list.Add(new MethodInfo(MethodName._ExitTree, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
+		return list;
+	}
+
+	[EditorBrowsable(EditorBrowsableState.Never)]
+	protected override bool InvokeGodotClassMethod(in godot_string_name method, NativeVariantPtrArgs args, out godot_variant ret)
+	{
+		if (method == MethodName._ExitTree && args.Count == 0)
+		{
+			_ExitTree();
+			ret = default(godot_variant);
+			return true;
+		}
+		return base.InvokeGodotClassMethod(in method, args, out ret);
+	}
+
+	[EditorBrowsable(EditorBrowsableState.Never)]
+	protected override bool HasGodotClassMethod(in godot_string_name method)
+	{
+		if (method == MethodName._ExitTree)
+		{
+			return true;
+		}
+		return base.HasGodotClassMethod(in method);
+	}
+
+	[EditorBrowsable(EditorBrowsableState.Never)]
+	protected override void SaveGodotObjectData(GodotSerializationInfo info)
+	{
+		base.SaveGodotObjectData(info);
+	}
+
+	[EditorBrowsable(EditorBrowsableState.Never)]
+	protected override void RestoreGodotObjectData(GodotSerializationInfo info)
+	{
+		base.RestoreGodotObjectData(info);
 	}
 }

@@ -8,14 +8,14 @@
   一个 .appex 目录结构只需要 swiftc + 一个 Info.plist，出错最多是没有灵动岛，不会伤到
   主 app 的构建。
 
-为什么是 `-Xlinker -e -Xlinker _NSExtensionMain`：
-  扩展不是普通 App，入口是 libsystem 里的 NSExtensionMain，它读 Info.plist 的 NSExtension
-  字典再回调 WidgetKit。不指定这个入口，进程会去找 main()（Swift 的 @main 生成的 main 只
-  是给 App 用的），扩展被系统启动时直接崩。
+为什么用 `-parse-as-library` + `@main WidgetBundle`（不要手写 `-e _NSExtensionMain`）：
+  Sts2IslandWidget.swift 声明了 `@main struct Sts2IslandWidgets: WidgetBundle`，Swift 编译器会
+  生成标准的 `_main` 入口并转交给 `WidgetBundle.main()` 完成 WidgetKit 扩展启动；Info.plist
+  里也没有 `NSExtensionPrincipalClass`，强行覆盖 `-e _NSExtensionMain` 反而会导致扩展启动失败。
 
 为什么是 `-Xlinker -application_extension`：
-  它给 Mach-O 打上 MH_APP_EXTENSION 标记。缺了这个标记，dyld 在扩展进程里会拒绝加载
-  需要 app 能力的库，系统也会以 "not a valid extension" 拒掉这个 bundle。
+  它让链接器按 App Extension 安全规则校验所有链接库，不要手工去改 mach_header_64.flags 里的
+  `0x00800000`（那是 `MH_HAS_TLV_DESCRIPTORS`，不是 `MH_APP_EXTENSION_SAFE`）。
 
 Info.plist 里的 $(...) 占位符由本脚本从主 app 的 Info.plist 回填，所以扩展的
 CFBundleShortVersionString / CFBundleVersion 永远跟着主 app 走，不会漂。
@@ -89,9 +89,8 @@ def read_app_identity(app, override_bundle_id):
     if not bundle_id:
         die("the app Info.plist has no CFBundleIdentifier")
     short_version = info.get("CFBundleShortVersionString", "0.0")
-    build_version = info.get("CFBundleVersion", "1")
-    # 扩展的 CFBundleVersion 必须是递进的整数串，主 app 偶尔会写成非数字，兜一下。
-    if not str(build_version).isdigit():
+    build_version = info.get("CFBundleVersion")
+    if not build_version:
         build_version = "1"
     return bundle_id, short_version, str(build_version)
 
@@ -110,6 +109,13 @@ def build_extension(app, bundle_id, short_version, build_version, min_os, keep):
     stage.mkdir(parents=True, exist_ok=True)
 
     sdk = sdk_path()
+    # Sts2IslandWidget.swift declares `@main struct Sts2IslandWidgets: WidgetBundle`, which
+    # emits Swift's standard `_main` entry point calling `WidgetBundle.main()` (and in turn
+    # WidgetKit's extension bootstrap). Do NOT override `-e _NSExtensionMain` (which conflicts
+    # with `@main` when Info.plist has no NSExtensionPrincipalClass), and do NOT manually OR
+    # `0x00800000` into mach_header_64.flags (0x00800000 is MH_HAS_TLV_DESCRIPTORS, not
+    # MH_APP_EXTENSION_SAFE). `-Xlinker -application_extension` lets ld enforce extension-safe
+    # linking properly.
     cmd = [
         "xcrun", "--sdk", "iphoneos", "swiftc",
         "-target", "arm64-apple-ios" + min_os,
@@ -117,7 +123,6 @@ def build_extension(app, bundle_id, short_version, build_version, min_os, keep):
         "-O", "-wmo",
         "-parse-as-library",
         "-module-name", EXECUTABLE_NAME,
-        "-Xlinker", "-e", "-Xlinker", "_NSExtensionMain",
         "-Xlinker", "-application_extension",
         "-framework", "SwiftUI",
         "-framework", "WidgetKit",
@@ -130,11 +135,6 @@ def build_extension(app, bundle_id, short_version, build_version, min_os, keep):
 
     if not binary.is_file() or binary.stat().st_size == 0:
         die("swiftc produced no executable")
-
-    # ld on the macos-14 runner ignores the -application_extension flag we pass through
-    # -Xlinker (the linked image came back without MH_APP_EXTENSION), so stamp the bit
-    # ourselves instead of losing a whole CI cycle per attempt.
-    set_app_extension_flag(binary)
 
     # Info.plist：模板里的 $(ISLAND_*) 由主 app 的名义回填
     plist = read_plist(PLIST_TEMPLATE)
@@ -189,51 +189,14 @@ def verify_binary(binary, min_os):
     arch = run(["lipo", "-archs", binary]).strip()
     if arch != "arm64":
         die("extension is not a single arm64 slice: %s" % arch)
-    if not _has_app_extension_flag(binary):
-        die("Mach-O is still missing MH_APP_EXTENSION after the header stamp")
     load_commands = run(["otool", "-l", binary])
     if "LC_MAIN" not in load_commands:
-        die("extension has no LC_MAIN entry point (NSExtensionMain was not linked)")
+        die("extension has no LC_MAIN entry point")
     build = run(["vtool", "-show-build", binary])
     if "platform IOS" not in build:
         die("extension is not built for the iOS platform:\n" + build)
     if "minos " + min_os not in build:
         log("warning: expected minos %s, got:\n%s" % (min_os, build.strip()))
-
-
-def set_app_extension_flag(binary):
-    """OR MH_APP_EXTENSION (0x00800000) into the Mach-O header flags in place.
-
-    ld is supposed to do this for -application_extension, but the Xcode 15.4 toolchain on
-    the macos-14 runner drops the flag, and an extension image without it makes dyld skip
-    the extension-safe library checks. The appex is unsigned at this point, so rewriting
-    the header costs nothing.
-    """
-    path = Path(binary)
-    data = bytearray(path.read_bytes())
-    if len(data) < 32:
-        die("Mach-O is too short to carry a header")
-    magic = int.from_bytes(data[:4], "little")
-    if magic not in (0xFEEDFACF, 0xFEEDFACE):
-        die("not a Mach-O image: magic 0x%X" % magic)
-    flags = int.from_bytes(data[24:28], "little")
-    if flags & 0x800000:
-        return False
-    data[24:28] = (flags | 0x800000).to_bytes(4, "little")
-    path.write_bytes(bytes(data))
-    log("stamped MH_APP_EXTENSION into the header (ld did not)")
-    return True
-
-
-def _has_app_extension_flag(binary):
-    data = Path(binary).read_bytes()
-    if len(data) < 32:
-        return False
-    magic = int.from_bytes(data[:4], "little")
-    if magic not in (0xFEEDFACF, 0xFEEDFACE):
-        return False
-    flags = int.from_bytes(data[24:28], "little")
-    return bool(flags & 0x800000)
 
 
 def verify_plist(plist_path, bundle_id, min_os):

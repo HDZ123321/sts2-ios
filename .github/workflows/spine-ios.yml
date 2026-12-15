@@ -13,13 +13,21 @@ on:
   workflow_dispatch:
     inputs:
       spine_branch:
-        description: 'spine-runtimes branch'
+        description: 'spine-runtimes branch or tag (used when spine_commit is empty)'
         required: false
         default: '4.2'
+      spine_commit:
+        description: 'Optional exact 40-char commit SHA to pin spine-runtimes'
+        required: false
+        default: ''
       godot_cpp_branch:
-        description: 'godot-cpp branch'
+        description: 'godot-cpp branch or tag (used when godot_cpp_commit is empty)'
         required: false
         default: '4.5'
+      godot_cpp_commit:
+        description: 'Optional exact 40-char commit SHA to pin godot-cpp'
+        required: false
+        default: ''
   push:
     branches: [master, main]
     paths:
@@ -34,8 +42,8 @@ jobs:
       contents: write
 
     env:
-      SPINE_BRANCH: ${{ github.event.inputs.spine_branch || '4.2' }}
-      GODOT_CPP_BRANCH: ${{ github.event.inputs.godot_cpp_branch || '4.5' }}
+      SPINE_REF: ${{ github.event.inputs.spine_commit || github.event.inputs.spine_branch || '4.2' }}
+      GODOT_CPP_REF: ${{ github.event.inputs.godot_cpp_commit || github.event.inputs.godot_cpp_branch || '4.5' }}
       OUT_TAG: spine-godot-ios
 
     steps:
@@ -63,15 +71,26 @@ jobs:
       - name: Clone spine-runtimes and godot-cpp
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch "$SPINE_BRANCH" \
-            https://github.com/EsotericSoftware/spine-runtimes.git spine-runtimes
-          cd spine-runtimes
-          git clone --depth 1 --branch "$GODOT_CPP_BRANCH" \
-            https://github.com/godotengine/godot-cpp.git spine-godot/godot-cpp
-          echo "spine branch: $(git rev-parse --short HEAD)"
-          echo "godot-cpp branch: $(cd spine-godot/godot-cpp && git rev-parse --short HEAD)"
-          test -d spine-godot/godot-cpp/include
-          test -d spine-cpp/spine-cpp/include
+          checkout_ref() {
+            local url="$1"
+            local ref="$2"
+            local dest="$3"
+            mkdir -p "$dest"
+            git -C "$dest" init
+            git -C "$dest" remote add origin "$url"
+            git -C "$dest" fetch --depth 1 origin "$ref"
+            git -C "$dest" checkout --detach FETCH_HEAD
+          }
+          checkout_ref https://github.com/EsotericSoftware/spine-runtimes.git "$SPINE_REF" spine-runtimes
+          checkout_ref https://github.com/godotengine/godot-cpp.git "$GODOT_CPP_REF" spine-runtimes/spine-godot/godot-cpp
+          SPINE_SHA="$(git -C spine-runtimes rev-parse HEAD)"
+          GODOT_CPP_SHA="$(git -C spine-runtimes/spine-godot/godot-cpp rev-parse HEAD)"
+          echo "SPINE_SHA=$SPINE_SHA" >> "$GITHUB_ENV"
+          echo "GODOT_CPP_SHA=$GODOT_CPP_SHA" >> "$GITHUB_ENV"
+          echo "spine-runtimes ($SPINE_REF): $SPINE_SHA"
+          echo "godot-cpp ($GODOT_CPP_REF): $GODOT_CPP_SHA"
+          test -d spine-runtimes/spine-godot/godot-cpp/include
+          test -d spine-runtimes/spine-cpp/spine-cpp/include
 
       - name: Vendor spine-cpp into spine_godot
         run: |
@@ -161,8 +180,8 @@ jobs:
           set -euo pipefail
           gh release view "$OUT_TAG" >/dev/null 2>&1 || \
             gh release create "$OUT_TAG" \
-              --title "spine-godot iOS framework (spine ${SPINE_BRANCH} / godot-cpp ${GODOT_CPP_BRANCH})" \
-              --notes "Prebuilt iOS arm64 frameworks for spine-godot, needed by the StS2 iOS port."
+              --title "spine-godot iOS framework (spine ${SPINE_REF} / godot-cpp ${GODOT_CPP_REF})" \
+              --notes "Prebuilt iOS arm64 frameworks for spine-godot (spine-runtimes@${SPINE_SHA}, godot-cpp@${GODOT_CPP_SHA})."
           gh release upload "$OUT_TAG" spine-godot-ios.zip --clobber
           gh release view "$OUT_TAG" --json assets \
             --jq '.assets[] | "\(.name)\t\(.size)\t\(.state)"'

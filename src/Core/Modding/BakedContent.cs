@@ -88,13 +88,25 @@ public static class BakedContent
 	/// Strings the ported content needs but no pack provides: the mod loader supplied them from
 	/// its own bundle, and the shim only has the key names to work with.
 	/// </summary>
-	private static readonly Dictionary<string, string> PowersExtra = new Dictionary<string, string>
+	private static readonly Dictionary<string, string> PowersExtraEn = new Dictionary<string, string>
 	{
 		{ "BASE_TIP_SCRY.title", "Scry" },
 		{ "BASE_TIP_SCRY.description", "Look at the top cards of your draw pile, then discard any number of them." }
 	};
 
-	/// <summary>Merges <see cref="PowersExtra"/> into the powers table. Call after LocManager.Initialize.</summary>
+	private static readonly Dictionary<string, string> PowersExtraZhs = new Dictionary<string, string>
+	{
+		{ "BASE_TIP_SCRY.title", "预见" },
+		{ "BASE_TIP_SCRY.description", "查看抽牌堆顶部的牌，你可以将其中任意张弃置。" }
+	};
+
+	private static readonly Dictionary<string, string> PowersExtraZht = new Dictionary<string, string>
+	{
+		{ "BASE_TIP_SCRY.title", "預見" },
+		{ "BASE_TIP_SCRY.description", "查看抽牌堆頂部的牌，你可以將其中任意張棄置。" }
+	};
+
+	/// <summary>Merges localized Scry tips into the powers table. Safe to call after language changes.</summary>
 	public static void InjectLocEntries()
 	{
 		if (!_mounted)
@@ -106,7 +118,13 @@ public static class BakedContent
 		{
 			return;
 		}
-		instance.AddEntries("powers", PowersExtra);
+		Dictionary<string, string> entries = instance.Language switch
+		{
+			"zhs" => PowersExtraZhs,
+			"zht" => PowersExtraZht,
+			_ => PowersExtraEn
+		};
+		instance.AddEntries("powers", entries);
 	}
 
 	public static bool IsBakedLocTable(string path)

@@ -118,8 +118,11 @@ public static class OneTimeInitialization
 		{
 			ModelDb.Preload();
 			Perf.Mark("model db preload");
-			PrewarmJit();
-			Perf.Mark("jit prewarm");
+			if (!MobileDevice.IsMobile)
+			{
+				PrewarmJit();
+				Perf.Mark("jit prewarm");
+			}
 			ConditionalFormatter conditionalFormatter = new ConditionalFormatter();
 		}
 	}

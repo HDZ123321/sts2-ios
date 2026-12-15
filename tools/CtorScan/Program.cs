@@ -17,24 +17,50 @@ using Mono.Cecil.Cil;
 // Generic arguments are propagated into callee bodies, so a read reached through
 // HoverTipFactory.FromCardWithCardHoverTips<Beta>() is attributed to Beta.
 //
-// usage: ctorcan <built.dll> [--max-depth N] [--verbose]
+// usage: CtorScan <built.dll> [search-dir ...] [--max-depth N] [--max-problems N] [--fail-on-problems] [--verbose]
 if (args.Length < 1)
 {
-    Console.Error.WriteLine("usage: ctorcan <built.dll> [--max-depth N] [--verbose]");
+    Console.Error.WriteLine("usage: CtorScan <built.dll> [search-dir ...] [--max-depth N] [--max-problems N] [--fail-on-problems] [--verbose]");
     return 1;
 }
 
 string dll = args[0];
 int maxDepth = 4;
+int? maxProblems = null;
 bool verbose = false;
+var searchDirs = new List<string>();
 for (int i = 1; i < args.Length; i++)
 {
-    if (args[i] == "--max-depth" && i + 1 < args.Length && int.TryParse(args[i + 1], out int d)) maxDepth = d;
-    if (args[i] == "--verbose") verbose = true;
+    if (args[i] == "--max-depth" && i + 1 < args.Length && int.TryParse(args[i + 1], out int d))
+    {
+        maxDepth = d;
+        i++;
+    }
+    else if (args[i] == "--max-problems" && i + 1 < args.Length && int.TryParse(args[i + 1], out int mp))
+    {
+        maxProblems = mp;
+        i++;
+    }
+    else if (args[i] == "--fail-on-problems")
+    {
+        maxProblems = 0;
+    }
+    else if (args[i] == "--verbose")
+    {
+        verbose = true;
+    }
+    else if (!args[i].StartsWith("--", StringComparison.Ordinal) && Directory.Exists(args[i]))
+    {
+        searchDirs.Add(args[i]);
+    }
 }
 
 var resolver = new DefaultAssemblyResolver();
 resolver.AddSearchDirectory(Path.GetDirectoryName(Path.GetFullPath(dll))!);
+foreach (var dir in searchDirs)
+{
+    resolver.AddSearchDirectory(Path.GetFullPath(dir));
+}
 using var asm = AssemblyDefinition.ReadAssembly(dll, new ReaderParameters
 {
     AssemblyResolver = resolver,
@@ -173,6 +199,10 @@ void Walk(MethodDefinition method, string origin, int selfIdx, int depth,
                 string line = $"LATE-CTOR   {origin} [idx {selfIdx}] -> ModelDb.{mr.Name}<{target}>() [idx {other}] delta {other - selfIdx}  via {where}";
                 if (seen.Add(line)) problems.Add(line);
             }
+            else if (verbose)
+            {
+                Console.WriteLine($"  OK-CTOR   {origin} [idx {selfIdx}] -> ModelDb.{mr.Name}<{target}>() [idx {other}]  via {where}");
+            }
             continue;
         }
 
@@ -210,5 +240,10 @@ Console.WriteLine($"problems: {problems.Count}");
 foreach (var p in problems.OrderBy(x => x, StringComparer.Ordinal))
 {
     Console.WriteLine("  " + p);
+}
+if (maxProblems.HasValue && problems.Count > maxProblems.Value)
+{
+    Console.Error.WriteLine($"FAIL: {problems.Count} constructor late-read problem(s) exceed limit {maxProblems.Value}");
+    return 1;
 }
 return 0;

@@ -537,6 +537,10 @@ public abstract class PowerModel : AbstractModel
 		description.Add("Amount", num);
 		description.Add("singleStarIcon", "[img]res://images/packed/sprite_fonts/star_icon.png[/img]");
 		description.Add("energyPrefix", EnergyIconHelper.GetPrefix(this));
+		if (this is BaseLib.Patches.Localization.IAddDumbVariablesToPowerDescription customDesc)
+		{
+			customDesc.AddDumbVariablesToPowerDescription(description);
+		}
 	}
 
 	public IEnumerable<IHoverTip> GetExtraHoverTips()

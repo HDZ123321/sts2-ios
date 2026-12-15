@@ -780,14 +780,20 @@ public static class CardPileCmd
 						AppendPileLerpTween(GetTween(), cardNode, PileType.Hand, item);
 						GetTween()?.Parallel().TweenCallback(Callable.From(delegate
 						{
-							handNode?.Add(cardNode);
+							if (GodotObject.IsInstanceValid(cardNode) && card.Pile?.Type == PileType.Hand)
+							{
+								handNode?.Add(cardNode);
+							}
 						}));
 					}
 					else
 					{
 						GetTween()?.Chain().TweenCallback(Callable.From(delegate
 						{
-							handNode?.Add(cardNode);
+							if (GodotObject.IsInstanceValid(cardNode) && card.Pile?.Type == PileType.Hand)
+							{
+								handNode?.Add(cardNode);
+							}
 						}));
 					}
 					continue;
@@ -1036,7 +1042,7 @@ public static class CardPileCmd
 		}
 		ICombatState combatState = player.Creature.CombatState;
 		List<CardModel> result = new List<CardModel>();
-		List<CardPileAddResult> addResults = new List<CardPileAddResult>();
+		List<Tween> drawTweens = new List<Tween>();
 		CardPile hand = PileType.Hand.GetPile(player);
 		CardPile drawPile = PileType.Draw.GetPile(player);
 		int drawsRequested = ((count > 0m) ? ((int)Math.Ceiling(count)) : 0);
@@ -1075,25 +1081,32 @@ public static class CardPileCmd
 				break;
 			}
 			result.Add(card);
-			// Silent add: the pile bookkeeping happens per card (so every draw hook still fires in
-			// order), but the animation is collected and played once for the whole batch below.
-			// Adding with visuals per card awaited one tween per card, and a five card hand draw
-			// paid five full tween durations back to back - that was the 1.3 to 2.4 second stall in
-			// the turn setup log.
+			// Start each card's fly-to-hand tween immediately before AfterCardDrawn hooks run,
+			// without awaiting it inline. That keeps multi-card hand draws running in parallel
+			// (avoiding the 5x serial tween stall) while ensuring draw hooks (auto-discard/exhaust
+			// or mid-draw hand selection) always see the real NCard node on the table and never
+			// animate a card that already left Hand.
 			CardPileAddResult addResult = await Add(card, hand, CardPilePosition.Bottom, null, skipVisuals: true);
-			addResults.Add(addResult);
+			var (cardTween, _) = GetTweenForCardsChangingPiles(new global::_003C_003Ez__ReadOnlySingleElementList<CardPileAddResult>(addResult), fromSilentAdd: true);
+			if (cardTween != null)
+			{
+				cardTween.Play();
+				drawTweens.Add(cardTween);
+			}
 			CombatManager.Instance.History.CardDrawn(combatState, card, fromHandDraw);
 			await Hook.AfterCardDrawn(combatState, choiceContext, card, fromHandDraw);
+			if (card.Pile?.Type != PileType.Hand && cardTween != null && GodotObject.IsInstanceValid(cardTween) && cardTween.IsRunning())
+			{
+				cardTween.Kill();
+			}
 			card.InvokeDrawn();
 			NDebugAudioManager.Instance?.Play("card_deal.mp3", 0.25f, PitchVariance.Small);
 			num = Math.Max(0, CardPile.MaxCardsInHand - hand.Cards.Count);
 		}
-		if (addResults.Count > 0)
+		foreach (Tween drawTween in drawTweens)
 		{
-			var (drawTween, _) = GetTweenForCardsChangingPiles(addResults, fromSilentAdd: true);
-			if (drawTween != null)
+			if (GodotObject.IsInstanceValid(drawTween) && drawTween.IsRunning())
 			{
-				drawTween.Play();
 				await drawTween.AwaitFinished(NCombatRoom.Instance);
 			}
 		}

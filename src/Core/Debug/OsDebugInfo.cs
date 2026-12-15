@@ -209,26 +209,36 @@ public static class OsDebugInfo
 		handler.AppendLiteral("Rendering device name: ");
 		handler.AppendFormatted(renderingDevice?.GetDeviceName() ?? "N/A (headless)");
 		stringBuilder30.AppendLine(ref handler);
-		if (DXGI.CreateDXGIFactory1<IDXGIFactory1>(out IDXGIFactory1 factory) == Result.Ok)
+		if (OperatingSystem.IsWindows())
 		{
-			IDXGIAdapter1 adapterOut;
-			for (uint num = 0u; factory.EnumAdapters1(num, out adapterOut) == Result.Ok; num++)
+			try
 			{
-				adapterOut.CheckInterfaceSupport(typeof(IDXGIDevice), out var userModeDriverVersion);
-				stringBuilder2 = stringBuilder;
-				StringBuilder stringBuilder31 = stringBuilder2;
-				handler = new StringBuilder.AppendInterpolatedStringHandler(21, 2, stringBuilder2);
-				handler.AppendLiteral("  Graphics adapter ");
-				handler.AppendFormatted(num);
-				handler.AppendLiteral(": ");
-				handler.AppendFormatted(adapterOut.Description.Description);
-				stringBuilder31.AppendLine(ref handler);
-				global::_003C_003Ey__InlineArray4<object> buffer = default(global::_003C_003Ey__InlineArray4<object>);
-				buffer[0] = userModeDriverVersion >> 48;
-				buffer[1] = (userModeDriverVersion >> 32) & 0xFFFF;
-				buffer[2] = (userModeDriverVersion >> 16) & 0xFFFF;
-				buffer[3] = (userModeDriverVersion >> 32) & 0xFFFF;
-				stringBuilder.AppendLine(string.Format("  version: {0}.{1}.{2}.{3}", (ReadOnlySpan<object?>)buffer));
+				if (DXGI.CreateDXGIFactory1<IDXGIFactory1>(out IDXGIFactory1 factory) == Result.Ok)
+				{
+					IDXGIAdapter1 adapterOut;
+					for (uint num = 0u; factory.EnumAdapters1(num, out adapterOut) == Result.Ok; num++)
+					{
+						adapterOut.CheckInterfaceSupport(typeof(IDXGIDevice), out var userModeDriverVersion);
+						stringBuilder2 = stringBuilder;
+						StringBuilder stringBuilder31 = stringBuilder2;
+						handler = new StringBuilder.AppendInterpolatedStringHandler(21, 2, stringBuilder2);
+						handler.AppendLiteral("  Graphics adapter ");
+						handler.AppendFormatted(num);
+						handler.AppendLiteral(": ");
+						handler.AppendFormatted(adapterOut.Description.Description);
+						stringBuilder31.AppendLine(ref handler);
+						global::_003C_003Ey__InlineArray4<object> buffer = default(global::_003C_003Ey__InlineArray4<object>);
+						buffer[0] = userModeDriverVersion >> 48;
+						buffer[1] = (userModeDriverVersion >> 32) & 0xFFFF;
+						buffer[2] = (userModeDriverVersion >> 16) & 0xFFFF;
+						buffer[3] = userModeDriverVersion & 0xFFFF;
+						stringBuilder.AppendLine(string.Format("  version: {0}.{1}.{2}.{3}", (ReadOnlySpan<object?>)buffer));
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				stringBuilder.AppendLine("  DXGI query unavailable: " + ex.Message);
 			}
 		}
 		stringBuilder2 = stringBuilder;

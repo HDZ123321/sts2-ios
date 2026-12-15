@@ -412,6 +412,11 @@ public class NCombatRoom : Control, IScreenContext, IRoomWithProceedButton
 		// atlas in the room.
 		foreach (Creature creature in combatState.Creatures)
 		{
+			if (!GodotObject.IsInstanceValid(game) || !game.IsInsideTree() || !RunManager.Instance.IsInProgress)
+			{
+				ClearPreparedCreatureNodes();
+				return;
+			}
 			NCreature? node = NCreature.Create(creature);
 			if (node != null)
 			{
@@ -467,7 +472,7 @@ public class NCombatRoom : Control, IScreenContext, IRoomWithProceedButton
 		catch (Exception ex)
 		{
 			Log.Warn($"[Perf] could not prepare the combat background, it will be built on the frame instead: {ex.Message}");
-			_preparedBackground = null;
+			DiscardPreparedBackground();
 			DiscardPreparedEncounterSlots();
 		}
 	}
@@ -611,10 +616,15 @@ public class NCombatRoom : Control, IScreenContext, IRoomWithProceedButton
 		SceneContainer.ZIndex = -10;
 		CombatVfxContainer.ZIndex = -9;
 		_window = GetTree().Root;
-		_window.Connect(Viewport.SignalName.SizeChanged, Callable.From(AdjustCreatureScaleForAspectRatio));
+		_sizeChangedCallable = Callable.From(AdjustCreatureScaleForAspectRatio);
+		_window.Connect(Viewport.SignalName.SizeChanged, _sizeChangedCallable.Value);
 		AdjustCreatureScaleForAspectRatio();
 		NGame.Instance.SetScreenShakeTarget(SceneContainer);
 		ClearPreparedCreatureNodes();
+		if (Mode == CombatRoomMode.FinishedCombat)
+		{
+			DiscardPreparedEncounterSlots();
+		}
 		Perf.Phase("combat.room-ready.done");
 	}
 
@@ -639,12 +649,19 @@ public class NCombatRoom : Control, IScreenContext, IRoomWithProceedButton
 
 	public override void _ExitTree()
 	{
+		if (_window != null && GodotObject.IsInstanceValid(_window) && _sizeChangedCallable.HasValue && _window.IsConnected(Viewport.SignalName.SizeChanged, _sizeChangedCallable.Value))
+		{
+			_window.Disconnect(Viewport.SignalName.SizeChanged, _sizeChangedCallable.Value);
+		}
+		_sizeChangedCallable = null;
 		NGame.Instance.ClearScreenShakeTarget();
 		ActiveScreenContext.Instance.Updated -= OnActiveScreenUpdated;
 		CombatManager.Instance.CombatSetUp -= OnCombatSetUp;
 		CombatManager.Instance.CombatEnded -= RestrictControllerNavigation;
 		CombatManager.Instance.CombatWon -= RestrictControllerNavigation;
 	}
+
+	private Callable? _sizeChangedCallable;
 
 	private void SubscribeToCombatEvents()
 	{
@@ -720,14 +737,13 @@ public class NCombatRoom : Control, IScreenContext, IRoomWithProceedButton
 		if (EncounterSlots != null)
 		{
 			_enemyContainer.AddChildSafely(EncounterSlots);
-			// Encounter slot scenes are authored against the 1920x1080 design canvas with their
-			// origin in the top left, and the enemy container is anchored at the centre of the
-			// scene. Subtracting half the design canvas only lines the two up while the visible
-			// canvas really is 1920x1080. With canvas_items stretching plus the expand aspect a
-			// 4:3 tablet gets a 1920x1440 canvas, so the hardcoded half height left every
-			// encounter sitting 180px below where it belongs. Half the container is the correct
-			// offset on every aspect ratio and is identical to the old value on 16:9.
-			EncounterSlots.Position -= SceneContainer.Size * 0.5f;
+			// _enemyContainer sits at SceneContainer.Size * 0.5f, and encounter slot scenes are
+			// authored on a 1920x1080 canvas with origin (0, 0) and design center (960, 540).
+			// Subtracting half the design canvas aligns design center (960, 540) to the live
+			// canvas center on every aspect ratio (16:9, wide iPhone, and 4:3 iPad). Subtracting
+			// SceneContainer.Size * 0.5f instead cancelled _enemyContainer.Position back to (0, 0),
+			// pinning the 1920x1080 layout to the top-left corner and clipping/shifting enemies.
+			EncounterSlots.Position -= new Vector2(1920f, 1080f) * 0.5f;
 		}
 		List<Creature> enemies = _visuals.Enemies.ToList();
 		foreach (Creature item in enemies)

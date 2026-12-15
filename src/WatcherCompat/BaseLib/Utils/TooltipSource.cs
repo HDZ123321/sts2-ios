@@ -43,20 +43,29 @@ public sealed class TooltipSource
 		return new TooltipSource(delegate
 		{
 			MegaCrit.Sts2.Core.Models.ModelId id = ModelDb.GetId(type);
-			CardModel? card = ModelDb.GetByIdOrNull<CardModel>(id);
-			if (card != null)
+			if (typeof(CardModel).IsAssignableFrom(type))
 			{
-				return HoverTipFactory.FromCard(card);
+				CardModel? card = ModelDb.GetByIdOrNull<CardModel>(id);
+				if (card != null)
+				{
+					return HoverTipFactory.FromCard(card);
+				}
 			}
-			PowerModel? power = ModelDb.GetByIdOrNull<PowerModel>(id);
-			if (power != null)
+			else if (typeof(PowerModel).IsAssignableFrom(type))
 			{
-				return HoverTipFactory.FromPower(power);
+				PowerModel? power = ModelDb.GetByIdOrNull<PowerModel>(id);
+				if (power != null)
+				{
+					return HoverTipFactory.FromPower(power);
+				}
 			}
-			RelicModel? relic = ModelDb.GetByIdOrNull<RelicModel>(id);
-			if (relic != null)
+			else if (typeof(RelicModel).IsAssignableFrom(type))
 			{
-				return HoverTipFactory.FromRelic(relic).FirstOrDefault() ?? BaseLibTip.Scry;
+				RelicModel? relic = ModelDb.GetByIdOrNull<RelicModel>(id);
+				if (relic != null)
+				{
+					return HoverTipFactory.FromRelic(relic).FirstOrDefault() ?? BaseLibTip.Scry;
+				}
 			}
 			return BaseLibTip.Scry;
 		});

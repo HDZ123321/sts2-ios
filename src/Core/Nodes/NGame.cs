@@ -624,8 +624,14 @@ public class NGame : Control
 	{
 		_window = GetTree().Root;
 		_window.Connect(Viewport.SignalName.SizeChanged, Callable.From(OnWindowChange));
+		GetTree().ProcessFrame += OnTouchFallbackFrame;
 		ApplySafeArea();
 		this.RemoveChildSafely(WorldEnvironment);
+	}
+
+	private void OnTouchFallbackFrame()
+	{
+		MegaCrit.Sts2.Core.Touch.TouchInputAdapter.FallbackTick(GetViewport());
 	}
 
 
@@ -881,6 +887,10 @@ public class NGame : Control
 
 	public override void _ExitTree()
 	{
+		if (GetTree() != null)
+		{
+			GetTree().ProcessFrame -= OnTouchFallbackFrame;
+		}
 		ModManager.OnModDetected -= OnNewModDetected;
 		ModManager.Dispose();
 		_joinCallbackHandler?.Dispose();
@@ -915,6 +925,7 @@ public class NGame : Control
 			ApplyDisplaySettings();
 			ApplySyncSetting();
 			MobileGraphicsProfile.ApplyRenderScale(_window);
+			ApplySafeArea();
 			if (MobileDevice.IsMobile)
 			{
 				// The one line that tells us which phone we are actually running on: safe-area
@@ -964,6 +975,7 @@ public class NGame : Control
 		float ratio = MobileGraphicsProfile.DesignCanvasRendering ? 1f : MobileDevice.CanvasPixelRatio;
 		_window.SetUseFontOversampling(true);
 		_window.OversamplingOverride = ratio;
+		MegaLabel.ClearFittedSizeCache();
 		Log.Info($"[Display] Font oversampling: {ratio:0.##}x (canvas {GetViewport().GetVisibleRect().Size} screen {MobileDevice.ScreenSize})");
 	}
 
@@ -1161,21 +1173,11 @@ public class NGame : Control
 	/// </summary>
 	public override void _Notification(int what)
 	{
+		MegaCrit.Sts2.Core.Touch.TouchInputAdapter.FallbackNotification(what);
 		long num = what;
 		if (num == 1006)
 		{
 			Quit();
-		}
-		else if (num == 2015)
-		{
-			// NotificationApplicationPaused. iOS fires this from applicationDidEnterBackground, and
-			// the process gets suspended right afterwards, so this is the last frame the island
-			// reporter will ever see. Without it the Live Activity outlives the app: the Swift
-			// poller stops reading the state file once the process is gone, and the activity sits
-			// there until the system's eight hour timeout. Only the paused notification is used
-			// here, not the focus out one - pulling down control centre also blurs the window, and
-			// that must not dismiss the island.
-			DynamicIslandReporter.PublishInactive();
 		}
 	}
 
@@ -1297,6 +1299,7 @@ public class NGame : Control
 	/// </summary>
 	public void Relocalize()
 	{
+		MegaLabel.ClearFittedSizeCache();
 		if (RootSceneContainer.CurrentScene is NMainMenu)
 		{
 			ReloadMainMenu();
@@ -1405,6 +1408,7 @@ public class NGame : Control
 
 	public override void _Input(InputEvent inputEvent)
 	{
+		MegaCrit.Sts2.Core.Touch.TouchInputAdapter.FallbackProcessInput(inputEvent);
 		if (inputEvent.IsActionReleased(DebugHotkey.speedUp))
 		{
 			DebugModifyTimescale(0.1);

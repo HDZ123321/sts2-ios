@@ -75,13 +75,18 @@ public class NFpsPaginator : NPaginator, IResettableSettingNode
 	protected override void OnIndexChanged(int index)
 	{
 		_currentIndex = index;
-		_label.SetTextAutoSize(_options[index]);
 		int requested = int.Parse(_options[index]);
 		int frameRate = MobileGraphicsProfile.ClampFrameRate(requested);
 		if (frameRate != requested)
 		{
 			Log.Info($"FPS Limit: {requested} clamped to {frameRate} on this device");
+			int clampedIndex = _options.IndexOf(frameRate.ToString());
+			if (clampedIndex != -1)
+			{
+				_currentIndex = clampedIndex;
+			}
 		}
+		_label.SetTextAutoSize(frameRate.ToString());
 		SaveManager.Instance.SettingsSave.FpsLimit = frameRate;
 		Log.Info($"FPS Limit: {SaveManager.Instance.SettingsSave.FpsLimit}");
 		Engine.MaxFps = SaveManager.Instance.SettingsSave.FpsLimit;

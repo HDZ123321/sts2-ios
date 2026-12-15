@@ -377,9 +377,9 @@ public class NEndTurnButton : NButton
 		}
 	}
 
-	private Vector2 ShowPos => _showPosRatio * _viewport.GetVisibleRect().Size;
+	private Vector2 ShowPos => (NGame.Instance != null) ? NGame.Instance.MapToSafeArea(_showPosRatio) : (_showPosRatio * _viewport.GetVisibleRect().Size);
 
-	private Vector2 HidePos => _hidePosRatio * _viewport.GetVisibleRect().Size;
+	private Vector2 HidePos => (NGame.Instance != null) ? NGame.Instance.MapToSafeArea(_hidePosRatio) : (_hidePosRatio * _viewport.GetVisibleRect().Size);
 
 	protected override string[] Hotkeys => new string[1] { MegaInput.endTurn };
 

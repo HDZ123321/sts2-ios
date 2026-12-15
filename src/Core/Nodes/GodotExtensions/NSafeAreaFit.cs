@@ -8,50 +8,31 @@ namespace MegaCrit.Sts2.Core.Nodes.GodotExtensions;
 /// <summary>
 /// Nudges controls that were authored flush against a screen edge back inside the device safe area.
 /// <para>
-/// The scenes place corner buttons a handful of pixels from the edge, which is correct on a desktop
-/// window and wrong on a phone. The iPhone 17 Pro Max reports a 62pt inset on both short edges in
-/// landscape, so a button authored at <c>offset_right = -6</c> ends up roughly 300 canvas pixels
-/// under the rounded corner and cannot be tapped. The project stretches with <c>canvas_items</c>, so
-/// the inset has to be applied in canvas space, which is exactly what <c>NGame.SafeAreaRect</c>
-/// already holds.
-/// </para>
-/// <para>
-/// Only controls that never move themselves may register. Buttons that animate to a parked position
-/// off screen - the back button, the proceed button, the end turn button - would be dragged back
-/// into view, so they keep their own safe area aware placement instead.
+/// Tracks the offset previously applied to each control so that rotating 180 degrees (Dynamic Island
+/// flipping sides) or resizing cleanly restores the authored baseline before clamping into the new
+/// <c>NGame.SafeAreaRect</c>, preventing one-way cumulative drift.
 /// </para>
 /// </summary>
 public static class NSafeAreaFit
 {
-	/// <summary>
-	/// Controls waiting to be fitted. Entries are pruned as they leave the tree, so a screen that
-	/// opens and closes a hundred times does not grow this list.
-	/// </summary>
 	private static readonly List<Control> _tracked = new List<Control>();
+	private static readonly Dictionary<Control, Vector2> _appliedOffsets = new Dictionary<Control, Vector2>();
 
-	/// <summary>
-	/// Registers a control and fits it once immediately. <c>NGame</c> refits the whole registry
-	/// every time it recomputes the safe area, so no per-control signal connection is needed and
-	/// nothing has to be disconnected when the control dies.
-	/// </summary>
-	/// <param name="control">Control to keep inside the safe area.</param>
 	public static void Watch(Control control)
 	{
 		if (!MobileDevice.IsMobile || control == null)
 		{
 			return;
 		}
-		_tracked.Add(control);
+		if (!_appliedOffsets.ContainsKey(control))
+		{
+			_tracked.Add(control);
+			_appliedOffsets[control] = Vector2.Zero;
+		}
 		Fit(control);
-		// A control that has just entered the tree has not been laid out yet - its anchors are
-		// resolved during the parent's next sort, so GetGlobalRect still reports the scene's
-		// authored offsets. Fitting again once the frame settles catches the real rect.
 		Callable.From(() => Fit(control)).CallDeferred();
 	}
 
-	/// <summary>
-	/// Fits every registered control and drops the ones that have left the tree.
-	/// </summary>
 	public static void FitAll()
 	{
 		if (_tracked.Count == 0)
@@ -64,6 +45,7 @@ public static class NSafeAreaFit
 			if (!GodotObject.IsInstanceValid(control) || !control.IsInsideTree())
 			{
 				_tracked.RemoveAt(num);
+				_appliedOffsets.Remove(control);
 			}
 			else
 			{
@@ -73,10 +55,9 @@ public static class NSafeAreaFit
 	}
 
 	/// <summary>
-	/// Shifts the control the smallest amount that puts its rect inside the safe area. Idempotent:
-	/// once the control is inside, the delta is zero and nothing moves.
+	/// Recomputes and applies the minimal safe-area shift relative to the control's unshifted
+	/// baseline. Safe to call repeatedly across orientation flips.
 	/// </summary>
-	/// <param name="control">Control to fit. Ignored when it has already left the tree.</param>
 	public static void Fit(Control control)
 	{
 		if (!GodotObject.IsInstanceValid(control) || !control.IsInsideTree())
@@ -93,6 +74,13 @@ public static class NSafeAreaFit
 		{
 			return;
 		}
+
+		// Undo our previous nudge so we always compute the new delta from the authored edge.
+		if (_appliedOffsets.TryGetValue(control, out Vector2 prevOffset) && prevOffset != Vector2.Zero)
+		{
+			control.GlobalPosition -= prevOffset;
+		}
+
 		Rect2 rect = control.GetGlobalRect();
 		Vector2 delta = Vector2.Zero;
 		if (rect.Size.X <= safe.Size.X)
@@ -125,13 +113,14 @@ public static class NSafeAreaFit
 		{
 			delta.Y = safe.Position.Y - rect.Position.Y;
 		}
-		if (delta == Vector2.Zero)
+
+		if (delta != Vector2.Zero)
 		{
-			return;
+			control.GlobalPosition += delta;
 		}
-		// GlobalPosition, not Position: GetGlobalRect is in canvas space and SafeAreaRect is too, so
-		// the delta has to be applied in that same space. A screen that scales or offsets its subtree
-		// would otherwise take the shift and apply it in the wrong units.
-		control.GlobalPosition += delta;
+		if (_appliedOffsets.ContainsKey(control))
+		{
+			_appliedOffsets[control] = delta;
+		}
 	}
 }

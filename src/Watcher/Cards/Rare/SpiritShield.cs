@@ -24,7 +24,7 @@ public sealed class SpiritShield : WatcherCardModel
 
 	private static decimal Calc(CardModel cardModel, Creature? creature)
 	{
-		return cardModel.Owner.PlayerCombatState?.Hand.Cards.Count((CardModel e) => e != cardModel) ?? 0;
+		return cardModel?.Owner?.PlayerCombatState?.Hand.Cards.Count((CardModel e) => e != cardModel) ?? 0;
 	}
 
 	protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)

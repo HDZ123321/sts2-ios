@@ -184,6 +184,8 @@ public abstract class NCombatCardPile : NButton
 
 	protected Vector2 _hidePosition = new Vector2(-160f, 860f);
 
+	protected bool IsPositionTweenRunning => _positionTween != null && _positionTween.IsRunning();
+
 	protected abstract PileType Pile { get; }
 
 	public override void _Ready()

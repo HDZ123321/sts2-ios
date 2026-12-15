@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Models;
 using Watcher.Code.Core;
@@ -17,8 +18,18 @@ public class WatcherSubscriber
 
 	private static IEnumerable<AbstractModel> CollectModels2(CombatState combatState)
 	{
-		return from s in combatState.Players.Select(WatcherModel.GetStanceModel)
-			where !(s is NoStance)
-			select s;
+		WatcherModel? watcherModel = ModelDb.GetByIdOrNull<WatcherModel>(ModelDb.GetId<WatcherModel>());
+		if (watcherModel != null)
+		{
+			yield return watcherModel;
+		}
+		foreach (Player player in combatState.Players)
+		{
+			WatcherStanceModel stance = WatcherModel.GetStanceModel(player);
+			if (!(stance is NoStance))
+			{
+				yield return stance;
+			}
+		}
 	}
 }

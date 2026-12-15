@@ -5638,6 +5638,411 @@ public static class AbstractModelSubtypes
 	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
 	private static readonly Type _t1866 = typeof(YummyCookie);
 
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1867 = typeof(global::Watcher.Code.Cards.Rare.Alpha);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1868 = typeof(global::Watcher.Code.Cards.Ancient.AncientCard);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1869 = typeof(global::Watcher.Code.Cards.Ancient.AncientCard2);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1870 = typeof(global::Watcher.Code.Cards.Uncommon.BattleHymn);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1871 = typeof(global::Watcher.Code.Cards.Token.Beta);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1872 = typeof(global::Watcher.Code.Cards.Rare.Blasphemy);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1873 = typeof(global::Watcher.Code.Cards.Common.BowlingBash);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1874 = typeof(global::Watcher.Code.Cards.Rare.Brilliance);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1875 = typeof(global::Watcher.Code.Cards.Uncommon.CarveReality);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1876 = typeof(global::Watcher.Code.Cards.Uncommon.Collect);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1877 = typeof(global::Watcher.Code.Cards.Uncommon.Conclude);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1878 = typeof(global::Watcher.Code.Cards.Rare.ConjureBlade);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1879 = typeof(global::Watcher.Code.Cards.Common.Consecrate);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1880 = typeof(global::Watcher.Code.Cards.Common.Crescendo);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1881 = typeof(global::Watcher.Code.Cards.Common.CrushJoints);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1882 = typeof(global::Watcher.Code.Cards.Common.CutThroughFate);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1883 = typeof(global::Watcher.Code.Cards.Uncommon.DeceiveReality);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1884 = typeof(global::Watcher.Code.Cards.Basic.DefendWatcher);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1885 = typeof(global::Watcher.Code.Cards.Rare.DeusExMachina);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1886 = typeof(global::Watcher.Code.Cards.Rare.DevaForm);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1887 = typeof(global::Watcher.Code.Cards.Rare.Devotion);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1888 = typeof(global::Watcher.Code.Cards.Common.EmptyBody);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1889 = typeof(global::Watcher.Code.Cards.Common.EmptyFist);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1890 = typeof(global::Watcher.Code.Cards.Uncommon.EmptyMind);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1891 = typeof(global::Watcher.Code.Cards.Basic.Eruption);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1892 = typeof(global::Watcher.Code.Cards.Rare.Establishment);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1893 = typeof(global::Watcher.Code.Cards.Common.Evaluate);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1894 = typeof(global::Watcher.Code.Cards.Token.Expunger);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1895 = typeof(global::Watcher.Code.Cards.Uncommon.Fasting);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1896 = typeof(global::Watcher.Code.Cards.Uncommon.FearNoEvil);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1897 = typeof(global::Watcher.Code.Cards.Multiplayer.FleetingClarity);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1898 = typeof(global::Watcher.Code.Cards.Common.FlurryOfBlows);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1899 = typeof(global::Watcher.Code.Cards.Common.FlyingSleeves);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1900 = typeof(global::Watcher.Code.Cards.Common.FollowUp);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1901 = typeof(global::Watcher.Code.Cards.Uncommon.ForeignInfluence);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1902 = typeof(global::Watcher.Code.Cards.Uncommon.Foresight);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1903 = typeof(global::Watcher.Code.Cards.Common.Halt);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1904 = typeof(global::Watcher.Code.Cards.Uncommon.Indignation);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1905 = typeof(global::Watcher.Code.Cards.Uncommon.InnerPeace);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1906 = typeof(global::Watcher.Code.Cards.Token.Insight);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1907 = typeof(global::Watcher.Code.Cards.Rare.Judgment);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1908 = typeof(global::Watcher.Code.Cards.Common.JustLucky);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1909 = typeof(global::Watcher.Code.Cards.Rare.LessonLearned);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1910 = typeof(global::Watcher.Code.Cards.Uncommon.LikeWater);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1911 = typeof(global::Watcher.Code.Cards.Rare.MasterReality);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1912 = typeof(global::Watcher.Code.Cards.Uncommon.Meditate);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1913 = typeof(global::Watcher.Code.Cards.Uncommon.MentalFortress);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1914 = typeof(global::Watcher.Code.Cards.Token.Miracle);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1915 = typeof(global::Watcher.Code.Cards.Uncommon.Nirvana);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1916 = typeof(global::Watcher.Code.Cards.Token.Omega);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1917 = typeof(global::Watcher.Code.Cards.Rare.Omniscience);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1918 = typeof(global::Watcher.Code.Cards.Uncommon.Perseverance);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1919 = typeof(global::Watcher.Code.Cards.Uncommon.Pray);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1920 = typeof(global::Watcher.Code.Cards.Common.PressurePoints);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1921 = typeof(global::Watcher.Code.Cards.Common.Prostrate);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1922 = typeof(global::Watcher.Code.Cards.Common.Protect);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1923 = typeof(global::Watcher.Code.Cards.Rare.Ragnarok);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1924 = typeof(global::Watcher.Code.Cards.Uncommon.ReachHeaven);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1925 = typeof(global::Watcher.Code.Cards.Uncommon.Rushdown);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1926 = typeof(global::Watcher.Code.Cards.Token.Safety);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1927 = typeof(global::Watcher.Code.Cards.Uncommon.Sanctity);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1928 = typeof(global::Watcher.Code.Cards.Uncommon.SandsOfTime);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1929 = typeof(global::Watcher.Code.Cards.Common.SashWhip);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1930 = typeof(global::Watcher.Code.Cards.Rare.ScrawlWatcher);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1931 = typeof(global::Watcher.Code.Cards.Multiplayer.SharedWisdom);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1932 = typeof(global::Watcher.Code.Cards.Uncommon.SignatureMove);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1933 = typeof(global::Watcher.Code.Cards.Uncommon.SimmeringFury);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1934 = typeof(global::Watcher.Code.Cards.Token.Smite);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1935 = typeof(global::Watcher.Code.Cards.Rare.SpiritShield);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1936 = typeof(global::Watcher.Code.Cards.Basic.StrikeWatcher);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1937 = typeof(global::Watcher.Code.Cards.Uncommon.Study);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1938 = typeof(global::Watcher.Code.Cards.Uncommon.Swivel);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1939 = typeof(global::Watcher.Code.Cards.Uncommon.TalkToTheHand);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1940 = typeof(global::Watcher.Code.Cards.Uncommon.Tantrum);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1941 = typeof(global::Watcher.Code.Cards.Common.ThirdEye);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1942 = typeof(global::Watcher.Code.Cards.Token.ThroughViolence);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1943 = typeof(global::Watcher.Code.Cards.Common.Tranquility);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1944 = typeof(global::Watcher.Code.Cards.Rare.Vault);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1945 = typeof(global::Watcher.Code.Cards.Basic.Vigilance);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1946 = typeof(global::Watcher.Code.Cards.Uncommon.Wallop);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1947 = typeof(global::Watcher.Code.Cards.Uncommon.WaveOfTheHand);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1948 = typeof(global::Watcher.Code.Cards.Uncommon.Weave);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1949 = typeof(global::Watcher.Code.Cards.Uncommon.WheelKick);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1950 = typeof(global::Watcher.Code.Cards.Uncommon.WindmillStrike);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1951 = typeof(global::Watcher.Code.Cards.Rare.WishWatcher);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1952 = typeof(global::Watcher.Code.Cards.Uncommon.Worship);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1953 = typeof(global::Watcher.Code.Cards.Uncommon.WreathOfFlame);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1954 = typeof(global::Watcher.Code.Character.WatcherCardPool);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1955 = typeof(global::Watcher.Code.Character.Watcher);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1956 = typeof(global::Watcher.Code.Potions.Ambrosia);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1957 = typeof(global::Watcher.Code.Potions.BottledMiracle);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1958 = typeof(global::Watcher.Code.Potions.CalmPotion);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1959 = typeof(global::Watcher.Code.Potions.WrathPotion);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1960 = typeof(global::Watcher.Code.Character.WatcherPotionPool);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1961 = typeof(global::Watcher.Code.Powers.AncientCardPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1962 = typeof(global::Watcher.Code.Powers.BattleHymnPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1963 = typeof(global::Watcher.Code.Powers.BlasphemerPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1964 = typeof(global::Watcher.Code.Powers.BlockReturnPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1965 = typeof(global::Watcher.Code.Powers.CollectPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1966 = typeof(global::Watcher.Code.Powers.DevaPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1967 = typeof(global::Watcher.Code.Powers.DevotionPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1968 = typeof(global::Watcher.Code.Powers.EstablishmentPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1969 = typeof(global::Watcher.Code.Powers.FastingPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1970 = typeof(global::Watcher.Code.Powers.ForesightPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1971 = typeof(global::Watcher.Code.Powers.LikeWaterPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1972 = typeof(global::Watcher.Code.Powers.MantraPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1973 = typeof(global::Watcher.Code.Powers.MarkPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1974 = typeof(global::Watcher.Code.Powers.MasterRealityPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1975 = typeof(global::Watcher.Code.Powers.MentalFortressPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1976 = typeof(global::Watcher.Code.Powers.MultiplayerCardUncommonPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1977 = typeof(global::Watcher.Code.Powers.NirvanaPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1978 = typeof(global::Watcher.Code.Powers.OmegaPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1979 = typeof(global::Watcher.Code.Powers.PlatedArmorPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1980 = typeof(global::Watcher.Code.Powers.RushdownPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1981 = typeof(global::Watcher.Code.Powers.SimmeringRagePower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1982 = typeof(global::Watcher.Code.Powers.StudyPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1983 = typeof(global::Watcher.Code.Powers.VaultPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1984 = typeof(global::Watcher.Code.Powers.WaveOfTheHandPower);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1985 = typeof(global::Watcher.Code.Relics.Damaru);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1986 = typeof(global::Watcher.Code.Relics.Duality);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1987 = typeof(global::Watcher.Code.Relics.GoldenEye);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1988 = typeof(global::Watcher.Code.Relics.HolyWater);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1989 = typeof(global::Watcher.Code.Relics.Melange);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1990 = typeof(global::Watcher.Code.Relics.PureWater);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1991 = typeof(global::Watcher.Code.Relics.TeardropLocket);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1992 = typeof(global::Watcher.Code.Relics.VioletLotus);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1993 = typeof(global::Watcher.Code.Character.WatcherRelicPool);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1994 = typeof(global::Watcher.Code.Core.WatcherModel);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1995 = typeof(global::Watcher.Code.Stances.CalmStance);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1996 = typeof(global::Watcher.Code.Stances.DivinityStance);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1997 = typeof(global::Watcher.Code.Stances.NoStance);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1998 = typeof(global::Watcher.Code.Stances.WrathStance);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t1999 = typeof(global::Watcher.Code.Cards.Token.BecomeAlmighty);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t2000 = typeof(global::Watcher.Code.Cards.Token.FameAndFortune);
+
+	[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+	private static readonly Type _t2001 = typeof(global::Watcher.Code.Cards.Token.LiveForever);
+
 	private static readonly Type[] _subtypes = new Type[]
 	{
 		_t0, _t1, _t2, _t3, _t4, _t5, _t6, _t7, _t8, _t9,
@@ -5826,143 +6231,21 @@ public static class AbstractModelSubtypes
 		_t1830, _t1831, _t1832, _t1833, _t1834, _t1835, _t1836, _t1837, _t1838, _t1839,
 		_t1840, _t1841, _t1842, _t1843, _t1844, _t1845, _t1846, _t1847, _t1848, _t1849,
 		_t1850, _t1851, _t1852, _t1853, _t1854, _t1855, _t1856, _t1857, _t1858, _t1859,
-		_t1860, _t1861, _t1862, _t1863, _t1864, _t1865, _t1866
-		,
-		typeof(global::Watcher.Code.Cards.Rare.Alpha),
-		typeof(global::Watcher.Code.Cards.Ancient.AncientCard),
-		typeof(global::Watcher.Code.Cards.Ancient.AncientCard2),
-		typeof(global::Watcher.Code.Cards.Uncommon.BattleHymn),
-		typeof(global::Watcher.Code.Cards.Token.Beta),
-		typeof(global::Watcher.Code.Cards.Rare.Blasphemy),
-		typeof(global::Watcher.Code.Cards.Common.BowlingBash),
-		typeof(global::Watcher.Code.Cards.Rare.Brilliance),
-		typeof(global::Watcher.Code.Cards.Uncommon.CarveReality),
-		typeof(global::Watcher.Code.Cards.Uncommon.Collect),
-		typeof(global::Watcher.Code.Cards.Uncommon.Conclude),
-		typeof(global::Watcher.Code.Cards.Rare.ConjureBlade),
-		typeof(global::Watcher.Code.Cards.Common.Consecrate),
-		typeof(global::Watcher.Code.Cards.Common.Crescendo),
-		typeof(global::Watcher.Code.Cards.Common.CrushJoints),
-		typeof(global::Watcher.Code.Cards.Common.CutThroughFate),
-		typeof(global::Watcher.Code.Cards.Uncommon.DeceiveReality),
-		typeof(global::Watcher.Code.Cards.Basic.DefendWatcher),
-		typeof(global::Watcher.Code.Cards.Rare.DeusExMachina),
-		typeof(global::Watcher.Code.Cards.Rare.DevaForm),
-		typeof(global::Watcher.Code.Cards.Rare.Devotion),
-		typeof(global::Watcher.Code.Cards.Common.EmptyBody),
-		typeof(global::Watcher.Code.Cards.Common.EmptyFist),
-		typeof(global::Watcher.Code.Cards.Uncommon.EmptyMind),
-		typeof(global::Watcher.Code.Cards.Basic.Eruption),
-		typeof(global::Watcher.Code.Cards.Rare.Establishment),
-		typeof(global::Watcher.Code.Cards.Common.Evaluate),
-		typeof(global::Watcher.Code.Cards.Token.Expunger),
-		typeof(global::Watcher.Code.Cards.Uncommon.Fasting),
-		typeof(global::Watcher.Code.Cards.Uncommon.FearNoEvil),
-		typeof(global::Watcher.Code.Cards.Multiplayer.FleetingClarity),
-		typeof(global::Watcher.Code.Cards.Common.FlurryOfBlows),
-		typeof(global::Watcher.Code.Cards.Common.FlyingSleeves),
-		typeof(global::Watcher.Code.Cards.Common.FollowUp),
-		typeof(global::Watcher.Code.Cards.Uncommon.ForeignInfluence),
-		typeof(global::Watcher.Code.Cards.Uncommon.Foresight),
-		typeof(global::Watcher.Code.Cards.Common.Halt),
-		typeof(global::Watcher.Code.Cards.Uncommon.Indignation),
-		typeof(global::Watcher.Code.Cards.Uncommon.InnerPeace),
-		typeof(global::Watcher.Code.Cards.Token.Insight),
-		typeof(global::Watcher.Code.Cards.Rare.Judgment),
-		typeof(global::Watcher.Code.Cards.Common.JustLucky),
-		typeof(global::Watcher.Code.Cards.Rare.LessonLearned),
-		typeof(global::Watcher.Code.Cards.Uncommon.LikeWater),
-		typeof(global::Watcher.Code.Cards.Rare.MasterReality),
-		typeof(global::Watcher.Code.Cards.Uncommon.Meditate),
-		typeof(global::Watcher.Code.Cards.Uncommon.MentalFortress),
-		typeof(global::Watcher.Code.Cards.Token.Miracle),
-		typeof(global::Watcher.Code.Cards.Uncommon.Nirvana),
-		typeof(global::Watcher.Code.Cards.Token.Omega),
-		typeof(global::Watcher.Code.Cards.Rare.Omniscience),
-		typeof(global::Watcher.Code.Cards.Uncommon.Perseverance),
-		typeof(global::Watcher.Code.Cards.Uncommon.Pray),
-		typeof(global::Watcher.Code.Cards.Common.PressurePoints),
-		typeof(global::Watcher.Code.Cards.Common.Prostrate),
-		typeof(global::Watcher.Code.Cards.Common.Protect),
-		typeof(global::Watcher.Code.Cards.Rare.Ragnarok),
-		typeof(global::Watcher.Code.Cards.Uncommon.ReachHeaven),
-		typeof(global::Watcher.Code.Cards.Uncommon.Rushdown),
-		typeof(global::Watcher.Code.Cards.Token.Safety),
-		typeof(global::Watcher.Code.Cards.Uncommon.Sanctity),
-		typeof(global::Watcher.Code.Cards.Uncommon.SandsOfTime),
-		typeof(global::Watcher.Code.Cards.Common.SashWhip),
-		typeof(global::Watcher.Code.Cards.Rare.ScrawlWatcher),
-		typeof(global::Watcher.Code.Cards.Multiplayer.SharedWisdom),
-		typeof(global::Watcher.Code.Cards.Uncommon.SignatureMove),
-		typeof(global::Watcher.Code.Cards.Uncommon.SimmeringFury),
-		typeof(global::Watcher.Code.Cards.Token.Smite),
-		typeof(global::Watcher.Code.Cards.Rare.SpiritShield),
-		typeof(global::Watcher.Code.Cards.Basic.StrikeWatcher),
-		typeof(global::Watcher.Code.Cards.Uncommon.Study),
-		typeof(global::Watcher.Code.Cards.Uncommon.Swivel),
-		typeof(global::Watcher.Code.Cards.Uncommon.TalkToTheHand),
-		typeof(global::Watcher.Code.Cards.Uncommon.Tantrum),
-		typeof(global::Watcher.Code.Cards.Common.ThirdEye),
-		typeof(global::Watcher.Code.Cards.Token.ThroughViolence),
-		typeof(global::Watcher.Code.Cards.Common.Tranquility),
-		typeof(global::Watcher.Code.Cards.Rare.Vault),
-		typeof(global::Watcher.Code.Cards.Basic.Vigilance),
-		typeof(global::Watcher.Code.Cards.Uncommon.Wallop),
-		typeof(global::Watcher.Code.Cards.Uncommon.WaveOfTheHand),
-		typeof(global::Watcher.Code.Cards.Uncommon.Weave),
-		typeof(global::Watcher.Code.Cards.Uncommon.WheelKick),
-		typeof(global::Watcher.Code.Cards.Uncommon.WindmillStrike),
-		typeof(global::Watcher.Code.Cards.Rare.WishWatcher),
-		typeof(global::Watcher.Code.Cards.Uncommon.Worship),
-		typeof(global::Watcher.Code.Cards.Uncommon.WreathOfFlame),
-		typeof(global::Watcher.Code.Character.WatcherCardPool),
-		typeof(global::Watcher.Code.Character.Watcher),
-		typeof(global::Watcher.Code.Potions.Ambrosia),
-		typeof(global::Watcher.Code.Potions.BottledMiracle),
-		typeof(global::Watcher.Code.Potions.CalmPotion),
-		typeof(global::Watcher.Code.Potions.WrathPotion),
-		typeof(global::Watcher.Code.Character.WatcherPotionPool),
-		typeof(global::Watcher.Code.Powers.AncientCardPower),
-		typeof(global::Watcher.Code.Powers.BattleHymnPower),
-		typeof(global::Watcher.Code.Powers.BlasphemerPower),
-		typeof(global::Watcher.Code.Powers.BlockReturnPower),
-		typeof(global::Watcher.Code.Powers.CollectPower),
-		typeof(global::Watcher.Code.Powers.DevaPower),
-		typeof(global::Watcher.Code.Powers.DevotionPower),
-		typeof(global::Watcher.Code.Powers.EstablishmentPower),
-		typeof(global::Watcher.Code.Powers.FastingPower),
-		typeof(global::Watcher.Code.Powers.ForesightPower),
-		typeof(global::Watcher.Code.Powers.LikeWaterPower),
-		typeof(global::Watcher.Code.Powers.MantraPower),
-		typeof(global::Watcher.Code.Powers.MarkPower),
-		typeof(global::Watcher.Code.Powers.MasterRealityPower),
-		typeof(global::Watcher.Code.Powers.MentalFortressPower),
-		typeof(global::Watcher.Code.Powers.MultiplayerCardUncommonPower),
-		typeof(global::Watcher.Code.Powers.NirvanaPower),
-		typeof(global::Watcher.Code.Powers.OmegaPower),
-		typeof(global::Watcher.Code.Powers.PlatedArmorPower),
-		typeof(global::Watcher.Code.Powers.RushdownPower),
-		typeof(global::Watcher.Code.Powers.SimmeringRagePower),
-		typeof(global::Watcher.Code.Powers.StudyPower),
-		typeof(global::Watcher.Code.Powers.VaultPower),
-		typeof(global::Watcher.Code.Powers.WaveOfTheHandPower),
-		typeof(global::Watcher.Code.Relics.Damaru),
-		typeof(global::Watcher.Code.Relics.Duality),
-		typeof(global::Watcher.Code.Relics.GoldenEye),
-		typeof(global::Watcher.Code.Relics.HolyWater),
-		typeof(global::Watcher.Code.Relics.Melange),
-		typeof(global::Watcher.Code.Relics.PureWater),
-		typeof(global::Watcher.Code.Relics.TeardropLocket),
-		typeof(global::Watcher.Code.Relics.VioletLotus),
-		typeof(global::Watcher.Code.Character.WatcherRelicPool),
-		typeof(global::Watcher.Code.Core.WatcherModel),
-		typeof(global::Watcher.Code.Stances.CalmStance),
-		typeof(global::Watcher.Code.Stances.DivinityStance),
-		typeof(global::Watcher.Code.Stances.NoStance),
-		typeof(global::Watcher.Code.Stances.WrathStance),
-		typeof(global::Watcher.Code.Cards.Token.BecomeAlmighty),
-		typeof(global::Watcher.Code.Cards.Token.FameAndFortune),
-		typeof(global::Watcher.Code.Cards.Token.LiveForever)
+		_t1860, _t1861, _t1862, _t1863, _t1864, _t1865, _t1866,
+		_t1867, _t1868, _t1869, _t1870, _t1871, _t1872, _t1873, _t1874, _t1875, _t1876,
+		_t1877, _t1878, _t1879, _t1880, _t1881, _t1882, _t1883, _t1884, _t1885, _t1886,
+		_t1887, _t1888, _t1889, _t1890, _t1891, _t1892, _t1893, _t1894, _t1895, _t1896,
+		_t1897, _t1898, _t1899, _t1900, _t1901, _t1902, _t1903, _t1904, _t1905, _t1906,
+		_t1907, _t1908, _t1909, _t1910, _t1911, _t1912, _t1913, _t1914, _t1915, _t1916,
+		_t1917, _t1918, _t1919, _t1920, _t1921, _t1922, _t1923, _t1924, _t1925, _t1926,
+		_t1927, _t1928, _t1929, _t1930, _t1931, _t1932, _t1933, _t1934, _t1935, _t1936,
+		_t1937, _t1938, _t1939, _t1940, _t1941, _t1942, _t1943, _t1944, _t1945, _t1946,
+		_t1947, _t1948, _t1949, _t1950, _t1951, _t1952, _t1953, _t1954, _t1955, _t1956,
+		_t1957, _t1958, _t1959, _t1960, _t1961, _t1962, _t1963, _t1964, _t1965, _t1966,
+		_t1967, _t1968, _t1969, _t1970, _t1971, _t1972, _t1973, _t1974, _t1975, _t1976,
+		_t1977, _t1978, _t1979, _t1980, _t1981, _t1982, _t1983, _t1984, _t1985, _t1986,
+		_t1987, _t1988, _t1989, _t1990, _t1991, _t1992, _t1993, _t1994, _t1995, _t1996,
+		_t1997, _t1998, _t1999, _t2000, _t2001
 
 	};
 

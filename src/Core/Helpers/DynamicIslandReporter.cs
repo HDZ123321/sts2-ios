@@ -44,11 +44,11 @@ public static class DynamicIslandReporter
 
 	private static bool _disabled;
 
+	private static SceneTree? _tree;
+
 	private static ulong _nextPollMs;
 
 	private static string _lastPayload = string.Empty;
-
-	private static ulong _sequence;
 
 	/// <summary>
 	/// Starts the one-second poll. Safe to call more than once, and does nothing off mobile.
@@ -65,6 +65,7 @@ public static class DynamicIslandReporter
 			return;
 		}
 		_started = true;
+		_tree = tree;
 		tree.ProcessFrame += OnFrame;
 		Log.Info($"[Island] reporting to {StatePath()}");
 	}
@@ -83,58 +84,65 @@ public static class DynamicIslandReporter
 		}
 		catch (Exception ex)
 		{
-			_disabled = true;
-			Log.Error($"[Island] reporting stopped: {ex}");
+			Disable(ex);
 		}
+	}
+
+	private static void Disable(Exception ex)
+	{
+		_disabled = true;
+		if (_tree != null)
+		{
+			_tree.ProcessFrame -= OnFrame;
+			_tree = null;
+		}
+		Log.Error($"[Island] reporting stopped: {ex}");
 	}
 
 	private static void Publish()
 	{
-		// Build stamps a fresh sequence number every call, so the text always differs and the file
-		// is rewritten once a second. That write is also the heartbeat the Swift side watches: a
-		// state file whose modification date has stopped moving means this process is gone, and the
-		// activity it left behind has to be dropped.
+		// Only write disk when run state actually changed: avoids per-second synchronous main-thread
+		// file I/O and prevents Swift from pushing identical 3 KB ActivityKit IPC updates every second.
 		Build();
 		string text = Payload.ToString();
 		if (text == _lastPayload)
 		{
 			return;
 		}
-		File.WriteAllText(StatePath(), text);
+		WriteAtomic(StatePath(), text);
 		_lastPayload = text;
 	}
 
 	/// <summary>
-	/// Writes an inactive state right now, bypassing the change detection in <see cref="Publish"/>.
-	/// <para>
-	/// iOS suspends the process when the app goes to the background, and a process that gets killed
-	/// from the app switcher never runs another frame, so the poll above cannot report the end of a
-	/// run. That left the Live Activity on screen until the system's own eight hour timeout. This is
-	/// the last chance to say "not reporting any more", so it is called straight from the pause
-	/// notification and from <c>NGame.Quit</c>.
-	/// </para>
+	/// Writes an inactive state on clean app exit (e.g. <c>NGame.Quit</c>), bypassing change detection.
+	/// Not called on background pause so the Dynamic Island stays visible while backgrounded/locked.
 	/// </summary>
 	public static void PublishInactive()
 	{
-		if (_disabled)
+		if (!MobileDevice.IsMobile || _disabled)
 		{
 			return;
 		}
 		try
 		{
-			_sequence++;
 			Payload.Clear();
-			Payload.Append("{\"seq\":").Append(_sequence).Append(",\"active\":false}");
+			Payload.Append("{\"active\":false}");
 			string text = Payload.ToString();
-			File.WriteAllText(StatePath(), text);
+			WriteAtomic(StatePath(), text);
 			_lastPayload = text;
 			Log.Info("[Island] reported inactive");
 		}
 		catch (Exception ex)
 		{
-			_disabled = true;
-			Log.Error($"[Island] failed to report inactive: {ex}");
+			Disable(ex);
 		}
+	}
+
+	private static void WriteAtomic(string path, string text)
+	{
+		string tmp = path + ".tmp";
+		File.WriteAllText(tmp, text);
+		File.Move(tmp, path, overwrite: true);
 	}
 
 	/// <summary>
@@ -145,15 +153,13 @@ public static class DynamicIslandReporter
 	{
 		RunState? runState = RunManager.Instance.IsInProgress ? RunManager.Instance.DebugOnlyGetState() : null;
 		Player? me = runState?.Players.Count > 0 ? LocalContext.GetMe(runState) : null;
-		_sequence++;
 		Payload.Clear();
-		Payload.Append("{\"seq\":").Append(_sequence);
 		if (runState == null || me == null)
 		{
-			Payload.Append(",\"active\":false}");
+			Payload.Append("{\"active\":false}");
 			return;
 		}
-		Payload.Append(",\"active\":true")
+		Payload.Append("{\"active\":true")
 			.Append(",\"hp\":").Append(me.Creature.CurrentHp.ToString(CultureInfo.InvariantCulture))
 			.Append(",\"maxHp\":").Append(me.Creature.MaxHp.ToString(CultureInfo.InvariantCulture))
 			.Append(",\"floor\":").Append(runState.ActFloor.ToString(CultureInfo.InvariantCulture))

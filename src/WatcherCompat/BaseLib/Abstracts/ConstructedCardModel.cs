@@ -23,7 +23,8 @@ public abstract class ConstructedCardModel : CardModel
 	private readonly List<Func<CardModel, IEnumerable<IHoverTip>>> _tooltipFactories = new List<Func<CardModel, IEnumerable<IHoverTip>>>();
 	private readonly HashSet<CardTag> _constructedTags = new HashSet<CardTag>();
 	private readonly HashSet<CardKeyword> _constructedKeywords = new HashSet<CardKeyword>();
-	private readonly HashSet<CardKeyword> _upgradeOnlyKeywords = new HashSet<CardKeyword>();
+	private readonly HashSet<CardKeyword> _addOnUpgradeKeywords = new HashSet<CardKeyword>();
+	private readonly HashSet<CardKeyword> _removeOnUpgradeKeywords = new HashSet<CardKeyword>();
 	private int _costUpgradeDelta;
 
 	protected ConstructedCardModel(int canonicalEnergyCost, CardType type, CardRarity rarity, TargetType targetType, bool shouldShowInCardLibrary, bool alwaysOwnPortrait)
@@ -51,24 +52,7 @@ public abstract class ConstructedCardModel : CardModel
 
 	protected override HashSet<CardTag> CanonicalTags => _constructedTags;
 
-	public override IEnumerable<CardKeyword> CanonicalKeywords
-	{
-		get
-		{
-			foreach (CardKeyword keyword in _constructedKeywords)
-			{
-				yield return keyword;
-			}
-			CardModel canonical = this;
-			if (canonical.IsUpgraded)
-			{
-				foreach (CardKeyword keyword2 in _upgradeOnlyKeywords)
-				{
-					yield return keyword2;
-				}
-			}
-		}
-	}
+	public override IEnumerable<CardKeyword> CanonicalKeywords => _constructedKeywords;
 
 	protected override IEnumerable<IHoverTip> ExtraHoverTips
 	{
@@ -90,12 +74,23 @@ public abstract class ConstructedCardModel : CardModel
 
 	protected override void OnUpgrade()
 	{
-		foreach (DynamicVar variable in _constructedVars)
+		// _constructedVars is shared by reference with the canonical ModelDb card via MemberwiseClone.
+		// Never mutate _constructedVars directly: read the upgrade delta from the canonical template
+		// and apply it to this mutable card's own cloned DynamicVars entry instead.
+		foreach (DynamicVar templateVar in _constructedVars)
 		{
-			if (variable.HasUpgradeAmount())
+			if (templateVar.HasUpgradeAmount() && base.DynamicVars.TryGetValue(templateVar.Name, out DynamicVar clonedVar))
 			{
-				variable.UpgradeValueBy(variable.GetUpgradeAmount());
+				clonedVar.UpgradeValueBy(templateVar.GetUpgradeAmount());
 			}
+		}
+		foreach (CardKeyword keyword in _addOnUpgradeKeywords)
+		{
+			AddKeyword(keyword);
+		}
+		foreach (CardKeyword keyword in _removeOnUpgradeKeywords)
+		{
+			RemoveKeyword(keyword);
 		}
 		if (_costUpgradeDelta != 0)
 		{
@@ -227,25 +222,33 @@ public abstract class ConstructedCardModel : CardModel
 	}
 
 	/// <summary>
-	/// Brilliance-shaped damage: <c>baseValue + extraValue * multiplier</c>, where the
-	/// multiplier is recomputed from live combat state every time the value is read.
+	/// Brilliance-shaped damage: <c>baseValue + 1 * multiplier</c>, where arg 4 is the base-damage
+	/// upgrade delta (e.g. Brilliance 12 -&gt; 16 = +4) and arg 5 is the extra-damage-per-stack upgrade.
 	/// </summary>
-	public ConstructedCardModel WithCalculatedDamage(int baseValue, Func<CardModel, Creature, decimal> multiplier, ValueProp props, int extraValue, int upgradeExtra)
+	public ConstructedCardModel WithCalculatedDamage(int baseValue, Func<CardModel, Creature, decimal> multiplier, ValueProp props, int upgradeBase, int upgradeExtra)
 	{
 		CalculationBaseVar baseVar = new CalculationBaseVar(baseValue);
-		ExtraDamageVar extraVar = new ExtraDamageVar(extraValue);
+		if (upgradeBase != 0)
+		{
+			baseVar.WithUpgrade(upgradeBase);
+		}
+		ExtraDamageVar extraVar = new ExtraDamageVar(1);
 		if (upgradeExtra != 0)
 		{
 			extraVar.WithUpgrade(upgradeExtra);
 		}
 		CalculatedVar calculated = new CalculatedDamageVar(props).WithMultiplier(delegate (CardModel card, Creature? _)
 		{
+			if (card?.Owner?.Creature == null)
+			{
+				return 0m;
+			}
 			return multiplier(card, card.Owner.Creature);
 		});
 		return WithVars(baseVar, extraVar, calculated);
 	}
 
-	/// <summary>Spirit Shield-shaped block, same arithmetic as the damage variant.</summary>
+	/// <summary>Spirit Shield-shaped block: <c>baseValue + extraValue * multiplier</c>.</summary>
 	public ConstructedCardModel WithCalculatedBlock(int baseValue, int extraValue, Func<CardModel, Creature, decimal> multiplier, ValueProp props, int upgradeBase, int upgradeExtra)
 	{
 		CalculationBaseVar baseVar = new CalculationBaseVar(baseValue);
@@ -260,6 +263,10 @@ public abstract class ConstructedCardModel : CardModel
 		}
 		CalculatedVar calculated = new CalculatedBlockVar(props).WithMultiplier(delegate (CardModel card, Creature? _)
 		{
+			if (card?.Owner?.Creature == null)
+			{
+				return 0m;
+			}
 			return multiplier(card, card.Owner.Creature);
 		});
 		return WithVars(baseVar, extraVar, calculated);
@@ -296,17 +303,22 @@ public abstract class ConstructedCardModel : CardModel
 	}
 
 	/// <summary>
-	/// Adds a keyword that only shows up once the card is upgraded.
+	/// Registers a keyword whose presence depends on upgrade state (see <see cref="UpgradeType"/>).
 	/// </summary>
 	public ConstructedCardModel WithKeyword(CardKeyword keyword, UpgradeType upgradeType)
 	{
-		if (upgradeType == UpgradeType.Upgrade)
+		switch (upgradeType)
 		{
-			_upgradeOnlyKeywords.Add(keyword);
-		}
-		else
-		{
+		case UpgradeType.Add:
+			_addOnUpgradeKeywords.Add(keyword);
+			break;
+		case UpgradeType.Remove:
 			_constructedKeywords.Add(keyword);
+			_removeOnUpgradeKeywords.Add(keyword);
+			break;
+		default:
+			_constructedKeywords.Add(keyword);
+			break;
 		}
 		return this;
 	}

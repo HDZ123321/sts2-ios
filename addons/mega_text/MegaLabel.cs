@@ -319,6 +319,11 @@ public class MegaLabel : Label
 
 	private static readonly Dictionary<FittedSizeKey, int> _fittedSizes = new Dictionary<FittedSizeKey, int>();
 
+	public static void ClearFittedSizeCache()
+	{
+		_fittedSizes.Clear();
+	}
+
 	private void AdjustFontSize()
 	{
 		TextParagraph cachedParagraph = _cachedParagraph;
@@ -327,7 +332,11 @@ public class MegaLabel : Label
 			return;
 		}
 		_lastAdjustedSize = base.Size;
-		Font themeFont = GetThemeFont(ThemeConstants.Label.Font, "Label");
+		Font? themeFont = GetThemeFont(ThemeConstants.Label.Font, "Label");
+		if (themeFont == null)
+		{
+			return;
+		}
 		float lineSpacing = GetThemeConstant(ThemeConstants.Label.LineSpacing, "Label");
 		Vector2 size = GetRect().Size;
 		bool wrap = base.AutowrapMode != TextServer.AutowrapMode.Off;

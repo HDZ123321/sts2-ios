@@ -831,7 +831,11 @@ public static class ModManager
 			string text2 = Path.Combine(mod.path, modId + ".dll");
 			if (mod.manifest.hasDll && TestMode.IsOff)
 			{
-				if (_fileIo != null && _fileIo.FileExists(text2))
+				if (MobileDevice.IsMobile)
+				{
+					Log.Warn($"Skipping managed DLL for mod '{mod.manifest.id}': iOS NativeAOT builds cannot dynamically load .NET assemblies ({text2}).");
+				}
+				else if (_fileIo != null && _fileIo.FileExists(text2))
 				{
 					Log.Info("Loading assembly DLL " + text2);
 					AssemblyLoadContext loadContext = AssemblyLoadContext.GetLoadContext(Assembly.GetExecutingAssembly());
@@ -1135,7 +1139,7 @@ public static class ModManager
 		}
 		catch
 		{
-			_hasHarmonyPatches = true;
+			_hasHarmonyPatches = false;
 		}
 		return _hasHarmonyPatches.Value;
 	}

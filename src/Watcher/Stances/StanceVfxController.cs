@@ -21,11 +21,22 @@ public class StanceVfxController(StanceVfxConfig cfg)
 
 	private const float AmbienceVolume = -6f;
 
-	private static Color? _originalModulate;
+	private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Creature, System.Runtime.CompilerServices.StrongBox<Color>> _originalModulates = new System.Runtime.CompilerServices.ConditionalWeakTable<Creature, System.Runtime.CompilerServices.StrongBox<Color>>();
 
-	private static AudioStreamPlayer? _ambiencePlayer;
+	private static AudioStreamPlayer? _activeAmbiencePlayer;
+
+	private AudioStreamPlayer? _ambiencePlayer;
 
 	private Node2D? _vfxInstance;
+
+	public static void ResetForNewCombat()
+	{
+		if (_activeAmbiencePlayer != null && GodotObject.IsInstanceValid(_activeAmbiencePlayer))
+		{
+			_activeAmbiencePlayer.QueueFree();
+		}
+		_activeAmbiencePlayer = null;
+	}
 
 	public async Task OnEnter(Creature owner)
 	{
@@ -154,11 +165,9 @@ public class StanceVfxController(StanceVfxConfig cfg)
 		Node2D node2D = NCombatRoom.Instance?.GetCreatureNode(owner)?.Body;
 		if (node2D != null)
 		{
-			Color valueOrDefault = _originalModulate.GetValueOrDefault();
-			if (!_originalModulate.HasValue)
+			if (!_originalModulates.TryGetValue(owner, out _))
 			{
-				valueOrDefault = node2D.Modulate;
-				_originalModulate = valueOrDefault;
+				_originalModulates.Add(owner, new System.Runtime.CompilerServices.StrongBox<Color>(node2D.Modulate));
 			}
 			node2D.Modulate = cfg.BodyTint.Value;
 		}
@@ -166,14 +175,14 @@ public class StanceVfxController(StanceVfxConfig cfg)
 
 	private void ResetBodyTint(Creature owner)
 	{
-		if (_originalModulate.HasValue)
+		if (_originalModulates.TryGetValue(owner, out System.Runtime.CompilerServices.StrongBox<Color>? box))
 		{
 			Node2D node2D = NCombatRoom.Instance?.GetCreatureNode(owner)?.Body;
 			if (node2D != null)
 			{
-				node2D.Modulate = _originalModulate.Value;
-				_originalModulate = null;
+				node2D.Modulate = box.Value;
 			}
+			_originalModulates.Remove(owner);
 		}
 	}
 
@@ -216,6 +225,10 @@ public class StanceVfxController(StanceVfxConfig cfg)
 			{
 				_ambiencePlayer.QueueFree();
 			}
+			if (_activeAmbiencePlayer != null && _activeAmbiencePlayer != _ambiencePlayer && GodotObject.IsInstanceValid(_activeAmbiencePlayer))
+			{
+				_activeAmbiencePlayer.QueueFree();
+			}
 			NCombatRoom instance = NCombatRoom.Instance;
 			if (instance != null)
 			{
@@ -225,6 +238,7 @@ public class StanceVfxController(StanceVfxConfig cfg)
 					Bus = "SFX",
 					VolumeDb = -80f
 				};
+				_activeAmbiencePlayer = _ambiencePlayer;
 				instance.AddChild(_ambiencePlayer, forceReadableName: false, Node.InternalMode.Disabled);
 				_ambiencePlayer.Play();
 				_ambiencePlayer.CreateTween().TweenProperty(_ambiencePlayer, "volume_db", -6f, 0.6000000238418579);
@@ -232,14 +246,18 @@ public class StanceVfxController(StanceVfxConfig cfg)
 		}
 	}
 
-	private static void StopAmbience()
+	private void StopAmbience()
 	{
-		if (_ambiencePlayer == null || !GodotObject.IsInstanceValid(_ambiencePlayer))
+		AudioStreamPlayer? player = _ambiencePlayer ?? _activeAmbiencePlayer;
+		_ambiencePlayer = null;
+		if (_activeAmbiencePlayer == player)
+		{
+			_activeAmbiencePlayer = null;
+		}
+		if (player == null || !GodotObject.IsInstanceValid(player))
 		{
 			return;
 		}
-		AudioStreamPlayer player = _ambiencePlayer;
-		_ambiencePlayer = null;
 		Tween tween = player.CreateTween();
 		tween.TweenProperty(player, "volume_db", -80f, 0.6000000238418579);
 		tween.TweenCallback(Callable.From(delegate

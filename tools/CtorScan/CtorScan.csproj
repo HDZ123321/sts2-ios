@@ -3,8 +3,8 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net9.0</TargetFramework>
     <Nullable>disable</Nullable>
-    <AssemblyName>ctorcan</AssemblyName>
-    <RootNamespace>ctorcan</RootNamespace>
+    <AssemblyName>CtorScan</AssemblyName>
+    <RootNamespace>CtorScan</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>

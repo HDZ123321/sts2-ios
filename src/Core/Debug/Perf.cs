@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using Godot;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Logging;
@@ -176,6 +179,10 @@ public static class Perf
 	/// </summary>
 	public static void Phase(string phase)
 	{
+		if (!Enabled)
+		{
+			return;
+		}
 		long now = ElapsedMs;
 		if (_phaseStart != 0 && _phase != null)
 		{
@@ -245,21 +252,33 @@ public static class Perf
 	/// </summary>
 	public static void PhaseForThisFrame(Node host, string phase)
 	{
+		if (!Enabled)
+		{
+			return;
+		}
 		string previous = _phase;
 		_phase = phase;
-		TaskHelper.RunSafely(RestorePhase(host, previous));
+		TaskHelper.RunSafely(RestorePhase(host, phase, previous));
 	}
 
-	private static async System.Threading.Tasks.Task RestorePhase(Node host, string previous)
+	private static async System.Threading.Tasks.Task RestorePhase(Node host, string expected, string previous)
 	{
 		await host.AwaitProcessFrame();
-		_phase = previous;
+		if (ReferenceEquals(_phase, expected))
+		{
+			_phase = previous;
+		}
 	}
 
+	private static readonly ConcurrentQueue<string> _mirrorQueue = new ConcurrentQueue<string>();
+
+	private static int _mirrorFlushScheduled;
+
+	private static string? _cachedMirrorPath;
+
 	/// <summary>
-	/// Appends one line to <c>user://combat_perf.txt</c>, rotating the file once it grows past
-	/// <see cref="MirrorMaxBytes" />. Diagnostics must never be able to break the game, so every
-	/// failure here is swallowed: the log line has already been written by the caller.
+	/// Enqueues one line for asynchronous write to <c>combat_perf.txt</c>, keeping main-thread hitch
+	/// frames completely free of synchronous disk I/O and full-file rewrites.
 	/// </summary>
 	private static void Mirror(string line)
 	{
@@ -267,26 +286,61 @@ public static class Perf
 		{
 			return;
 		}
+		if (_cachedMirrorPath == null)
+		{
+			_cachedMirrorPath = MirrorPath();
+		}
+		_mirrorQueue.Enqueue($"{DateTime.Now:MM-dd HH:mm:ss.fff} {line}\n");
+		if (Interlocked.CompareExchange(ref _mirrorFlushScheduled, 1, 0) == 0)
+		{
+			Task.Run(FlushMirrorQueue);
+		}
+	}
+
+	private static void FlushMirrorQueue()
+	{
 		try
 		{
-			lock (MirrorLock)
+			string? path = _cachedMirrorPath;
+			if (string.IsNullOrEmpty(path))
 			{
-				string path = MirrorPath();
-				if (_mirrorBytes < 0L)
+				return;
+			}
+			while (true)
+			{
+				StringBuilder batch = new StringBuilder();
+				while (_mirrorQueue.TryDequeue(out string? entry))
 				{
-					_mirrorBytes = System.IO.File.Exists(path) ? new System.IO.FileInfo(path).Length : 0L;
+					batch.Append(entry);
 				}
-				if (_mirrorBytes > MirrorMaxBytes)
+				if (batch.Length > 0)
 				{
-					RotateMirror(path);
+					string text = batch.ToString();
+					int byteCount = Encoding.UTF8.GetByteCount(text);
+					lock (MirrorLock)
+					{
+						if (_mirrorBytes < 0L)
+						{
+							_mirrorBytes = System.IO.File.Exists(path) ? new System.IO.FileInfo(path).Length : 0L;
+						}
+						if (_mirrorBytes > MirrorMaxBytes)
+						{
+							RotateMirror(path);
+						}
+						System.IO.File.AppendAllText(path, text, Encoding.UTF8);
+						_mirrorBytes += byteCount;
+					}
 				}
-				string text = $"{DateTime.Now:MM-dd HH:mm:ss.fff} {line}\n";
-				System.IO.File.AppendAllText(path, text, Encoding.UTF8);
-				_mirrorBytes += text.Length;
+				Interlocked.Exchange(ref _mirrorFlushScheduled, 0);
+				if (_mirrorQueue.IsEmpty || Interlocked.CompareExchange(ref _mirrorFlushScheduled, 1, 0) != 0)
+				{
+					break;
+				}
 			}
 		}
 		catch (Exception)
 		{
+			Interlocked.Exchange(ref _mirrorFlushScheduled, 0);
 		}
 	}
 
@@ -341,12 +395,26 @@ public static class Perf
 		}
 	}
 
-	/// <summary>Keeps the tail of the mirror file and drops the rest, so the newest data survives.</summary>
+	/// <summary>Keeps the tail of the mirror file within half the byte cap (at most 400 lines), preventing rotation thrashing.</summary>
 	private static void RotateMirror(string path)
 	{
 		string[] lines = System.IO.File.ReadAllLines(path, Encoding.UTF8);
-		StringBuilder builder = new StringBuilder();
-		int start = Math.Max(0, lines.Length - 400);
+		long keepBudget = MirrorMaxBytes / 2;
+		long keptBytes = 0L;
+		int keptLines = 0;
+		int start = lines.Length;
+		for (int i = lines.Length - 1; i >= 0 && keptLines < 400; i--)
+		{
+			long lineBytes = Encoding.UTF8.GetByteCount(lines[i]) + 1L;
+			if (keptLines > 0 && keptBytes + lineBytes > keepBudget)
+			{
+				break;
+			}
+			keptBytes += lineBytes;
+			keptLines++;
+			start = i;
+		}
+		StringBuilder builder = new StringBuilder((int)Math.Min(keepBudget + 128L, int.MaxValue));
 		if (start > 0)
 		{
 			builder.Append($"(rotated, {start} older lines dropped)\n");
@@ -355,8 +423,9 @@ public static class Perf
 		{
 			builder.Append(lines[i]).Append('\n');
 		}
-		System.IO.File.WriteAllText(path, builder.ToString(), Encoding.UTF8);
-		_mirrorBytes = builder.Length;
+		string rewritten = builder.ToString();
+		System.IO.File.WriteAllText(path, rewritten, Encoding.UTF8);
+		_mirrorBytes = Encoding.UTF8.GetByteCount(rewritten);
 	}
 
 	/// <summary>

@@ -253,12 +253,17 @@ public static class PreloadManager
 		if (Godot.OS.HasFeature("mobile"))
 		{
 			GC.Collect(2, GCCollectionMode.Forced, blocking: false);
+			// Background GC has not reclaimed memory yet at this instant, so recording totalMemory
+			// directly would inflate _heapAtLastCollect to the pre-GC peak and suppress future GCs.
+			// Track the lower of the current reading and the prior baseline + half the threshold.
+			long postRequest = GC.GetTotalMemory(forceFullCollection: false);
+			_heapAtLastCollect = Math.Min(postRequest, _heapAtLastCollect + (_gcGrowthThresholdBytes / 2));
 		}
 		else
 		{
 			GC.Collect();
+			_heapAtLastCollect = GC.GetTotalMemory(forceFullCollection: false);
 		}
-		_heapAtLastCollect = GC.GetTotalMemory(forceFullCollection: false);
 		if (Perf.Enabled)
 		{
 			Log.Info($"[Perf] room gc after '{roomName}': {Perf.ElapsedMs - collectStart}ms, heap was {totalMemory / 1048576}MB", 3);

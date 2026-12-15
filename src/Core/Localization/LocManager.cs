@@ -378,6 +378,7 @@ public class LocManager
 		}
 		CultureInfo = CultureInfoFromThreeLetterCode(Language);
 		StringComparer = System.StringComparer.Create(CultureInfo, CompareOptions.None);
+		Modding.BakedContent.InjectLocEntries();
 		if (TestMode.IsOn)
 		{
 			Callable.From(TriggerLocaleChange).CallDeferred();

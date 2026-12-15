@@ -60,6 +60,13 @@ OVERRIDES = {
     "addons/fmod/fmod.gdextension": os.path.join(REPO_ROOT, "addons/fmod/fmod.gdextension"),
 }
 
+# Godot's C# resource loader requires a 1-byte placeholder .cs entry in the PCK for every
+# autoload/scene script path (matching ExportPlugin._ExportFile). TouchInputAdapter is
+# port-added and absent from the upstream unpacked PCK tree.
+SYNTHETIC_FILES = {
+    "src/Core/Touch/TouchInputAdapter.cs": b"\n",
+}
+
 
 def pad_to(alignment: int, n: int) -> int:
     rest = n % alignment
@@ -120,7 +127,14 @@ def collect_entries(src_tree: str, tex_tree: str, imports_json: str) -> list[tup
         seen.add(rel)
         added += 1
 
-    print(f"[pack] tree files {len(entries) - added}, recooked {added}, dropped {skipped}, overridden {overridden}")
+    added_synth = 0
+    for rel, payload in SYNTHETIC_FILES.items():
+        if rel not in seen:
+            entries.append((rel, payload))
+            seen.add(rel)
+            added_synth += 1
+
+    print(f"[pack] tree files {len(entries) - added - added_synth}, recooked {added}, synthetic {added_synth}, dropped {skipped}, overridden {overridden}")
     return entries
 
 

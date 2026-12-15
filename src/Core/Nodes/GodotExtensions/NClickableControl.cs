@@ -280,6 +280,12 @@ public class NClickableControl : Control
 	/// </summary>
 	private Vector2 _touchHitRectSize = new Vector2(-1f, -1f);
 
+	private Vector2 _touchHitMinTarget = new Vector2(-1f, -1f);
+
+	private Vector2 _touchHitGlobalScale = new Vector2(-1f, -1f);
+
+	private const float _defaultTouchDragCancelThreshold = 24f;
+
 	/// <summary>
 	/// How much a touch target may grow per axis, as a fraction of the control's own size. Small
 	/// icons sit shoulder to shoulder in the top bar, so an unbounded expansion would let one
@@ -397,6 +403,8 @@ public class NClickableControl : Control
 	{
 		if (!IsVisibleInTree())
 		{
+			_isHovered = false;
+			_isPressed = false;
 			OnUnFocusHandler();
 		}
 	}
@@ -438,16 +446,19 @@ public class NClickableControl : Control
 
 	private void HandleMousePress(InputEvent inputEvent)
 	{
-		if (_usesTouchTargets && !_isHovered && IsVisibleInTree())
+		if (!(inputEvent is InputEventMouseButton inputEventMouseButton))
 		{
-			// A finger press implies the pointer is over the control, so promote it to hovered
-			// before the focus refresh below. Everything downstream (card holders in particular)
-			// gates its release handling on the hover state, and without this a tap that arrives
-			// before the synthesised mouse motion is dropped on the floor.
+			return;
+		}
+		if (_usesTouchTargets && !_isHovered && IsVisibleInTree() && (inputEventMouseButton.ButtonIndex == MouseButton.Left || inputEventMouseButton.ButtonIndex == MouseButton.Right))
+		{
+			// A finger press (or synthetic right-click long-press) implies the pointer is over the
+			// control, so promote it to hovered before the focus refresh below. Downstream handlers
+			// such as NCardHolder gate their release on _isHovered.
 			_isHovered = true;
 			RefreshFocus();
 		}
-		if (CanAcceptPointer() && inputEvent is InputEventMouseButton inputEventMouseButton && inputEventMouseButton.ButtonIndex == MouseButton.Left)
+		if (CanAcceptPointer() && inputEventMouseButton.ButtonIndex == MouseButton.Left)
 		{
 			_isControllerFocused = false;
 			_beginDragPosition = inputEventMouseButton.GlobalPosition;
@@ -461,10 +472,55 @@ public class NClickableControl : Control
 	/// <param name="inputEvent"></param>
 	private void HandleMouseRelease(InputEvent inputEvent)
 	{
-		if (CanAcceptPointer() && inputEvent is InputEventMouseButton inputEventMouseButton && inputEventMouseButton.ButtonIndex == MouseButton.Left)
+		if (!(inputEvent is InputEventMouseButton inputEventMouseButton))
 		{
-			OnReleaseHandler();
+			return;
 		}
+		if (inputEventMouseButton.ButtonIndex == MouseButton.Left)
+		{
+			if (_usesTouchTargets && MegaCrit.Sts2.Core.Touch.TouchInputAdapter.ConsumeSuppressedLeftRelease())
+			{
+				_isPressed = false;
+				DeferClearTouchHover();
+				return;
+			}
+			bool pointerInside = !_usesTouchTargets || _HasPoint(inputEventMouseButton.Position);
+			bool withinDrag = !_usesTouchTargets || !ExceededTouchDragThreshold(inputEventMouseButton.GlobalPosition);
+			if (CanAcceptPointer() && pointerInside && withinDrag)
+			{
+				OnReleaseHandler();
+			}
+			else
+			{
+				_isPressed = false;
+			}
+		}
+		if (_usesTouchTargets)
+		{
+			// Defer unhover until after other synchronous MouseReleased listeners (such as
+			// NCardHolder.OnMouseReleased) finish inspecting _isHovered in this same frame.
+			DeferClearTouchHover();
+		}
+	}
+
+	private void DeferClearTouchHover()
+	{
+		Callable.From(ClearTouchHoverIfIdle).CallDeferred();
+	}
+
+	private void ClearTouchHoverIfIdle()
+	{
+		if (GodotObject.IsInstanceValid(this) && _usesTouchTargets && !_isPressed && _isHovered)
+		{
+			_isHovered = false;
+			RefreshFocus();
+		}
+	}
+
+	private bool ExceededTouchDragThreshold(Vector2 currentGlobalPosition)
+	{
+		float threshold = (_ignoreDragThreshold > 0f) ? _ignoreDragThreshold : _defaultTouchDragCancelThreshold;
+		return currentGlobalPosition.DistanceSquaredTo(_beginDragPosition) >= threshold * threshold;
 	}
 
 	private void OnHoverHandler()
@@ -569,6 +625,13 @@ public class NClickableControl : Control
 				EmitSignal(inputEventMouseButton.IsPressed() ? SignalName.MousePressed : SignalName.MouseReleased, inputEvent);
 			}
 		}
+		else if (_usesTouchTargets && _isPressed && inputEvent is InputEventMouseMotion inputEventMouseMotion)
+		{
+			if (ExceededTouchDragThreshold(inputEventMouseMotion.GlobalPosition) || !_HasPoint(inputEventMouseMotion.Position))
+			{
+				_isPressed = false;
+			}
+		}
 		if (inputEvent.IsActionPressed(MegaInput.select))
 		{
 			OnPressHandler();
@@ -593,10 +656,14 @@ public class NClickableControl : Control
 			return base._HasPoint(point);
 		}
 		Vector2 currentSize = base.Size;
-		if (_touchHitRectSize != currentSize)
+		Vector2 currentScale = GetGlobalTransform().Scale;
+		Vector2 currentTarget = MobileDevice.MinimumTouchTarget(currentSize);
+		if (_touchHitRectSize != currentSize || _touchHitMinTarget != currentTarget || _touchHitGlobalScale != currentScale)
 		{
 			_touchHitRectSize = currentSize;
-			_touchHitRect = BuildTouchHitRect(currentSize);
+			_touchHitMinTarget = currentTarget;
+			_touchHitGlobalScale = currentScale;
+			_touchHitRect = BuildTouchHitRect(currentSize, currentTarget, currentScale);
 		}
 		return _touchHitRect.HasPoint(point);
 	}
@@ -606,17 +673,20 @@ public class NClickableControl : Control
 	/// Growth is capped relative to the authored size so neighbouring icons never overlap into an
 	/// ambiguous tap.
 	/// </summary>
-	private static Rect2 BuildTouchHitRect(Vector2 currentSize)
+	private static Rect2 BuildTouchHitRect(Vector2 currentSize, Vector2 targetCanvas, Vector2 globalScale)
 	{
 		if (currentSize.X <= 0f || currentSize.Y <= 0f)
 		{
 			return new Rect2(Vector2.Zero, currentSize);
 		}
-		Vector2 target = MobileDevice.MinimumTouchTarget(currentSize);
+		float scaleX = Mathf.Max(Mathf.Abs(globalScale.X), 0.01f);
+		float scaleY = Mathf.Max(Mathf.Abs(globalScale.Y), 0.01f);
+		float targetLocalX = targetCanvas.X / scaleX;
+		float targetLocalY = targetCanvas.Y / scaleY;
 		float maxX = currentSize.X * (1f + _maxTouchTargetGrowthRatio);
 		float maxY = currentSize.Y * (1f + _maxTouchTargetGrowthRatio);
-		float width = Mathf.Min(target.X, maxX);
-		float height = Mathf.Min(target.Y, maxY);
+		float width = Mathf.Clamp(targetLocalX, currentSize.X, maxX);
+		float height = Mathf.Clamp(targetLocalY, currentSize.Y, maxY);
 		Vector2 grow = (new Vector2(width, height) - currentSize) * 0.5f;
 		return new Rect2(-grow, new Vector2(width, height));
 	}

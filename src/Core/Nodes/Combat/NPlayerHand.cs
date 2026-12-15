@@ -1080,7 +1080,7 @@ public class NPlayerHand : Control
 	{
 		if (IsInCardSelection && _selectionCompletionSource != null)
 		{
-			_selectionCompletionSource.SetCanceled();
+			_selectionCompletionSource.TrySetCanceled();
 			AfterCardsSelected(null);
 		}
 	}
@@ -1259,52 +1259,100 @@ public class NPlayerHand : Control
 		}
 	}
 
+	private bool _backstopPressed;
+
+	private bool CanCancelCardSelection => _prefs.Cancelable || _prefs.MinSelect == 0;
+
 	/// <summary>
 	/// Tapping anywhere outside the hand while a card choice is open backs out of it.
 	/// <para>
-	/// The backstop is the full screen dimmer behind the cards, and until now it was purely visual:
-	/// it swallowed pointer input but did nothing with it. With the deck selection screen you can
-	/// always press its close button, but the hand selection mode had no way out at all short of
-	/// playing the run into the ground, which is why picking a card felt like a one way door.
+	/// Only fires on pointer release after an initial press on the backstop (preventing stray thumb
+	/// touches from wasting cards), and respects <c>_prefs.Cancelable</c> / <c>_prefs.MinSelect</c>:
+	/// mandatory selections cannot be skipped, though any already-picked cards are returned to hand
+	/// so the player can re-pick without getting stuck.
 	/// </para>
 	/// </summary>
 	private void OnSelectModeBackstopInput(InputEvent inputEvent)
 	{
 		if (!IsInCardSelection || PeekButton.IsPeeking)
 		{
+			_backstopPressed = false;
 			return;
 		}
-		if (inputEvent is InputEventMouseButton inputEventMouseButton && inputEventMouseButton.ButtonIndex == MouseButton.Left && inputEventMouseButton.IsPressed())
+		if (inputEvent is InputEventMouseButton inputEventMouseButton && inputEventMouseButton.ButtonIndex == MouseButton.Left)
 		{
-			CancelCardSelection();
-			GetViewport()?.SetInputAsHandled();
+			if (inputEventMouseButton.IsPressed())
+			{
+				_backstopPressed = true;
+				GetViewport()?.SetInputAsHandled();
+			}
+			else if (_backstopPressed)
+			{
+				_backstopPressed = false;
+				if (CancelCardSelection())
+				{
+					GetViewport()?.SetInputAsHandled();
+				}
+			}
 		}
 	}
 
 	/// <summary>
-	/// Leaves card selection mode without picking anything, handing the caller an empty list. This
-	/// mirrors what the deck selection screen's close button returns, so callers that already handle
-	/// "nothing was chosen" keep working unchanged.
+	/// Backs out of card selection safely:
+	/// - If any cards are currently staged in selection mode, deselects them back into hand first.
+	/// - Otherwise, if the selection allows cancellation (<c>_prefs.Cancelable</c> or <c>MinSelect == 0</c>),
+	///   completes with an empty list. Mandatory selections (<c>MinSelect &gt; 0</c> and not cancelable)
+	///   cannot be bypassed.
 	/// </summary>
-	public void CancelCardSelection()
+	public bool CancelCardSelection()
 	{
 		if (!IsInCardSelection || _selectionCompletionSource == null)
 		{
-			return;
+			return false;
 		}
-		_selectionCompletionSource.TrySetResult(Array.Empty<CardModel>());
+		if (_selectedCards.Count > 0)
+		{
+			ClearSelectedCardsForRechoose();
+			return true;
+		}
+		if (!CanCancelCardSelection)
+		{
+			return false;
+		}
+		return _selectionCompletionSource.TrySetResult(Array.Empty<CardModel>());
+	}
+
+	private void ClearSelectedCardsForRechoose()
+	{
+		if (_upgradePreview.Card != null)
+		{
+			CardModel card = _upgradePreview.Card;
+			_upgradePreview.Card = null;
+			_upgradePreviewContainer.Visible = false;
+			NCard nCard = NCard.Create(card);
+			nCard.GlobalPosition = _upgradePreview.SelectedCardPosition;
+			DeselectCard(nCard);
+		}
+		foreach (NSelectedHandCardHolder item in _selectedHandCardContainer.Holders.ToList())
+		{
+			CardModel? model = item.CardNode?.Model;
+			if (model != null)
+			{
+				_selectedHandCardContainer.DeselectCard(model);
+			}
+		}
 	}
 
 	private void OnSelectModeConfirmButtonPressed(NButton _)
 	{
-		_selectionCompletionSource.SetResult(_selectedCards.ToList());
+		_selectionCompletionSource?.TrySetResult(_selectedCards.ToList());
 	}
 
 	private void CheckIfSelectionComplete()
 	{
 		if (_selectedCards.Count >= _prefs.MaxSelect)
 		{
-			_selectionCompletionSource.SetResult(_selectedCards.ToList());
+			_selectionCompletionSource?.TrySetResult(_selectedCards.ToList());
 		}
 	}
 
@@ -1477,12 +1525,14 @@ public class NPlayerHand : Control
 		{
 			return;
 		}
-		if (IsInCardSelection && input.IsActionPressed(MegaInput.cancel))
+		if (IsInCardSelection && !PeekButton.IsPeeking && input.IsActionPressed(MegaInput.cancel))
 		{
 			// The two finger tap in TouchInputAdapter lands here as ui_cancel, and so does the
-			// keyboard escape on desktop. Neither used to do anything while choosing cards.
-			CancelCardSelection();
-			GetViewport()?.SetInputAsHandled();
+			// keyboard escape on desktop. Deselects staged cards or exits cancelable selections.
+			if (CancelCardSelection())
+			{
+				GetViewport()?.SetInputAsHandled();
+			}
 			return;
 		}
 		List<NHandCardHolder> list = new List<NHandCardHolder>();

@@ -119,7 +119,7 @@ def rewrite_install(text: str, values: dict[str, str]) -> tuple[str, list[str]]:
     """
     changes: list[str] = []
 
-    def apply(pattern: str, key: str, body: str) -> str:
+    def apply(pattern: str, key: str, body: str, right_align: bool) -> str:
         if key not in values:
             changes.append("%s: skipped (not in ipa)" % key)
             return body
@@ -129,31 +129,68 @@ def rewrite_install(text: str, values: dict[str, str]) -> tuple[str, list[str]]:
             old = match.group(2)
             if old != new:
                 changes.append("%s: %s -> %s" % (key, old, new))
-            # 结构表是等宽对齐的，数字变短时左侧补空格，别把注释列推歪。
-            padded = new.rjust(len(old)) if len(new) < len(old) else new
+            # 只有等宽结构表需要左侧补空格保持注释列对齐；Markdown 表格里的反引号字段绝不补空格。
+            padded = new.rjust(len(old)) if (right_align and len(new) < len(old)) else new
             return match.group(1) + padded + match.group(3)
 
         return re.sub(pattern, repl, body, flags=re.MULTILINE)
 
-    for pattern, key in INSTALL_HEADER + INSTALL_STRUCT:
-        text = apply(pattern, key, text)
+    for pattern, key in INSTALL_HEADER:
+        text = apply(pattern, key, text, right_align=False)
+    for pattern, key in INSTALL_STRUCT:
+        text = apply(pattern, key, text, right_align=True)
     return text, changes
 
 
+SIZE_KEYS = (
+    ("sts2", "SIZE_STS2"),
+    ("dylib", "SIZE_DYLIB"),
+    ("swift", "SIZE_SWIFT"),
+    ("spine", "SIZE_SPINE"),
+    ("fmod", "SIZE_FMOD"),
+    ("appex", "SIZE_APPEX"),
+    ("appex_plist", "SIZE_APPEX_PLIST"),
+    ("pck", "SIZE_PCK"),
+    ("watcher", "SIZE_WATCHER"),
+    ("regent_art", "SIZE_REGENT_ART"),
+    ("regent_fem", "SIZE_REGENT_FEM"),
+    ("release_info", "SIZE_RELEASE_INFO"),
+    ("plist", "SIZE_PLIST"),
+)
+
+REQUIRED_IPA_SIZE_KEYS = (
+    "SIZE_STS2",
+    "SIZE_DYLIB",
+    "SIZE_PCK",
+    "SIZE_APPEX",
+    "SIZE_APPEX_PLIST",
+    "SIZE_PLIST",
+)
+
+
 def verify_install(text: str, values: dict[str, str]) -> list[str]:
-    """只核对：返回与 values 不一致的位置，空列表表示全对。"""
+    """只核对：返回与 values 不一致或模式缺失的位置，空列表表示全对。"""
     bad: list[str] = []
+
+    for req_key in REQUIRED_IPA_SIZE_KEYS:
+        if req_key not in values:
+            bad.append("%s: required member missing from ipa" % req_key)
 
     def check(pattern: str, key: str) -> None:
         if key not in values:
             return
+        matched = 0
 
         def repl(match: re.Match[str]) -> str:
+            nonlocal matched
+            matched += 1
             if match.group(2) != values[key]:
                 bad.append("%s: file has %s, ipa has %s" % (key, match.group(2), values[key]))
             return match.group(0)
 
         re.sub(pattern, repl, text, flags=re.MULTILINE)
+        if matched == 0:
+            bad.append("%s: expected line not found in doc" % key)
 
     for pattern, key in INSTALL_HEADER + INSTALL_STRUCT:
         check(pattern, key)
@@ -164,6 +201,9 @@ def render(template: str, values: dict[str, str]) -> str:
     def substitute(match: re.Match[str]) -> str:
         key = match.group(1)
         if key not in values:
+            if key.startswith("SIZE_"):
+                sys.stderr.write("refresh_release_notes: warning: %s absent from ipa\n" % key)
+                return "(absent)"
             die("template uses {{%s}} but nothing supplies it" % key)
         return values[key]
 
@@ -230,20 +270,10 @@ def main() -> int:
         "COMMIT": args.sha or "(unknown)",
         "RUN": args.run or "(unknown)",
         "DOWNLOAD_URL": "https://github.com/%s/releases/download/%s/sts2-unsigned.ipa" % (args.repo, args.tag),
-        "SIZE_STS2": "{:,}".format(sizes.get("sts2", 0)),
-        "SIZE_DYLIB": "{:,}".format(sizes.get("dylib", 0)),
-        "SIZE_SWIFT": "{:,}".format(sizes.get("swift", 0)),
-        "SIZE_SPINE": "{:,}".format(sizes.get("spine", 0)),
-        "SIZE_FMOD": "{:,}".format(sizes.get("fmod", 0)),
-        "SIZE_APPEX": "{:,}".format(sizes.get("appex", 0)),
-        "SIZE_APPEX_PLIST": "{:,}".format(sizes.get("appex_plist", 0)),
-        "SIZE_PCK": "{:,}".format(sizes.get("pck", 0)),
-        "SIZE_WATCHER": "{:,}".format(sizes.get("watcher", 0)),
-        "SIZE_REGENT_ART": "{:,}".format(sizes.get("regent_art", 0)),
-        "SIZE_REGENT_FEM": "{:,}".format(sizes.get("regent_fem", 0)),
-        "SIZE_RELEASE_INFO": "{:,}".format(sizes.get("release_info", 0)),
-        "SIZE_PLIST": "{:,}".format(sizes.get("plist", 0)),
     }
+    for member_key, value_key in SIZE_KEYS:
+        if member_key in sizes:
+            values[value_key] = "{:,}".format(sizes[member_key])
 
     # 核对模式：只读 INSTALL_IOS.md，把不一致的条目全列出来再 exit 1。
     if args.verify:

@@ -62,6 +62,7 @@ public class WatcherModel : CustomSingletonModel
 
 	public override Task BeforeCombatStart()
 	{
+		StanceVfxController.ResetForNewCombat();
 		CombatState combatState = CombatManager.Instance.DebugOnlyGetState();
 		if (combatState == null)
 		{

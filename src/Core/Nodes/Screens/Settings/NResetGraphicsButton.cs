@@ -66,16 +66,34 @@ public class NResetGraphicsButton : NSettingsButton
 		}
 		Log.Info("Player reset graphics settings");
 		SettingsSave settingsSave = SaveManager.Instance.SettingsSave;
-		settingsSave.FpsLimit = 60;
 		settingsSave.WindowPosition = new Vector2I(-1, -1);
 		settingsSave.WindowSize = new Vector2I(1920, 1080);
 		settingsSave.Fullscreen = true;
-		settingsSave.AspectRatioSetting = AspectRatioSetting.SixteenByNine;
 		settingsSave.TargetDisplay = -1;
 		settingsSave.ResizeWindows = true;
-		settingsSave.VSync = VSyncType.Adaptive;
-		settingsSave.Msaa = 2;
+		if (MobileDevice.IsMobile)
+		{
+			settingsSave.AspectRatioSetting = AspectRatioSetting.Auto;
+			settingsSave.Msaa = 0;
+			settingsSave.VSync = VSyncType.On;
+			settingsSave.FpsLimit = MobileDevice.IsTablet ? MobileGraphicsProfile.TabletMaxFrameRate : MobileGraphicsProfile.MaxFrameRate;
+		}
+		else
+		{
+			settingsSave.AspectRatioSetting = AspectRatioSetting.SixteenByNine;
+			settingsSave.FpsLimit = 60;
+			settingsSave.VSync = VSyncType.Adaptive;
+			settingsSave.Msaa = 2;
+		}
 		NGame.Instance.ApplyDisplaySettings();
+		NGame.ApplySyncSetting();
+		NGame.Instance.ApplyMsaa();
+		if (MobileDevice.IsMobile)
+		{
+			MobileGraphicsProfile.ApplyRenderScale(GetTree().Root);
+			NGame.Instance.ApplyFontOversampling();
+		}
+		Engine.MaxFps = MobileGraphicsProfile.ClampFrameRate(settingsSave.FpsLimit);
 		NSettingsPanel ancestorOfType = this.GetAncestorOfType<NSettingsPanel>();
 		foreach (IResettableSettingNode item in ancestorOfType.GetChildrenRecursive<IResettableSettingNode>())
 		{

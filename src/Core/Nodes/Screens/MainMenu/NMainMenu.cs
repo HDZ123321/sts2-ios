@@ -868,6 +868,10 @@ public class NMainMenu : Control, IScreenContext
 
 	private void OnWindowChange(bool isAspectRatioAuto)
 	{
+		if (_window.ContentScaleMode == Window.ContentScaleModeEnum.Viewport)
+		{
+			return;
+		}
 		if (isAspectRatioAuto)
 		{
 			float num = (float)_window.Size.X / (float)_window.Size.Y;

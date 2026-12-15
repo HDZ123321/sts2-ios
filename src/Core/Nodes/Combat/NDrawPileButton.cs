@@ -26,6 +26,11 @@ public class NDrawPileButton : NCombatCardPile
 		public new static readonly StringName _Ready = "_Ready";
 
 		/// <summary>
+		/// Cached name for the '_ExitTree' method.
+		/// </summary>
+		public new static readonly StringName _ExitTree = "_ExitTree";
+
+		/// <summary>
 		/// Cached name for the 'SetAnimInOutPositions' method.
 		/// </summary>
 		public new static readonly StringName SetAnimInOutPositions = "SetAnimInOutPositions";
@@ -67,12 +72,29 @@ public class NDrawPileButton : NCombatCardPile
 
 	private bool _scenePositionCaptured;
 
+	private Window? _sizeChangedWindow;
+
 	public override void _Ready()
 	{
 		ConnectSignals();
 		_emptyPileMessage = new LocString("combat_messages", "OPEN_EMPTY_DRAW");
-		GetTree().Root.Connect(Viewport.SignalName.SizeChanged, Callable.From(SetAnimInOutPositions));
+		_sizeChangedWindow = GetTree().Root;
+		_sizeChangedWindow.Connect(Viewport.SignalName.SizeChanged, new Callable(this, MethodName.SetAnimInOutPositions));
 		SetAnimInOutPositions();
+	}
+
+	public override void _ExitTree()
+	{
+		if (_sizeChangedWindow != null && GodotObject.IsInstanceValid(_sizeChangedWindow))
+		{
+			Callable callable = new Callable(this, MethodName.SetAnimInOutPositions);
+			if (_sizeChangedWindow.IsConnected(Viewport.SignalName.SizeChanged, callable))
+			{
+				_sizeChangedWindow.Disconnect(Viewport.SignalName.SizeChanged, callable);
+			}
+		}
+		_sizeChangedWindow = null;
+		base._ExitTree();
 	}
 
 	/// <summary>
@@ -87,14 +109,22 @@ public class NDrawPileButton : NCombatCardPile
 			_scenePosition = base.Position;
 			_scenePositionCaptured = true;
 		}
+		Vector2 prevShowPos = _showPosition;
 		Vector2 corner = _scenePosition;
 		NGame game = NGame.Instance;
 		if (game != null)
 		{
-			corner += game.SafeAreaInsetTopLeft + game.SafeAreaInsetBottomRight;
+			// Bottom-left corner: shift right by left inset (+X) and up by bottom inset (-Y).
+			// Summing TopLeft + BottomRight cancelled X to 0 on symmetric iPhones and pushed the
+			// button off-screen on asymmetric notches.
+			corner += new Vector2(game.SafeAreaInsetTopLeft.X, game.SafeAreaInsetBottomRight.Y);
 		}
 		_showPosition = corner;
 		_hidePosition = corner + new Vector2(-150f, 100f);
+		if (IsInsideTree() && !IsPositionTweenRunning && (base.Position == prevShowPos || base.Position == _scenePosition))
+		{
+			base.Position = _showPosition;
+		}
 	}
 
 	/// <summary>
@@ -105,8 +135,9 @@ public class NDrawPileButton : NCombatCardPile
 	[EditorBrowsable(EditorBrowsableState.Never)]
 	internal new static List<MethodInfo> GetGodotMethodList()
 	{
-		List<MethodInfo> list = new List<MethodInfo>(2);
+		List<MethodInfo> list = new List<MethodInfo>(3);
 		list.Add(new MethodInfo(MethodName._Ready, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
+		list.Add(new MethodInfo(MethodName._ExitTree, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
 		list.Add(new MethodInfo(MethodName.SetAnimInOutPositions, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
 		return list;
 	}
@@ -118,6 +149,12 @@ public class NDrawPileButton : NCombatCardPile
 		if (method == MethodName._Ready && args.Count == 0)
 		{
 			_Ready();
+			ret = default(godot_variant);
+			return true;
+		}
+		if (method == MethodName._ExitTree && args.Count == 0)
+		{
+			_ExitTree();
 			ret = default(godot_variant);
 			return true;
 		}
@@ -135,6 +172,10 @@ public class NDrawPileButton : NCombatCardPile
 	protected override bool HasGodotClassMethod(in godot_string_name method)
 	{
 		if (method == MethodName._Ready)
+		{
+			return true;
+		}
+		if (method == MethodName._ExitTree)
 		{
 			return true;
 		}

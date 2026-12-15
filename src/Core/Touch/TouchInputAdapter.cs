@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using Godot;
+using Godot.Bridge;
+using Godot.NativeInterop;
 
 namespace MegaCrit.Sts2.Core.Touch;
 
@@ -10,13 +13,34 @@ namespace MegaCrit.Sts2.Core.Touch;
 /// 本类只补这两条，其余手势一律放行给引擎默认行为，避免破坏拖牌手感。
 ///
 /// 手势映射：
-///   单指长按 550ms（移动 &lt; 14px）→ 右键按下 + 抬起（打开详情面板）
-///   双指轻点（两只手指都在 600ms 内抬起）→ ui_cancel（关闭面板 / 返回）
+///   单指长按 550ms（移动 &lt; 14px）→ 右键按下 + 抬起（打开详情面板，并抑制松手时的模拟左键点击）
+///   双指轻点（两指均未明显拖动，600ms 内抬起）→ ui_cancel（关闭面板 / 返回）
 ///   其余 → 不拦截，交给 emulate_mouse_from_touch
 /// </summary>
 [ScriptPath("res://src/Core/Touch/TouchInputAdapter.cs")]
 public partial class TouchInputAdapter : Node
 {
+	public new class MethodName : Node.MethodName
+	{
+		public new static readonly StringName _Ready = "_Ready";
+
+		public new static readonly StringName _ExitTree = "_ExitTree";
+
+		public new static readonly StringName _Input = "_Input";
+
+		public new static readonly StringName _Process = "_Process";
+
+		public new static readonly StringName _Notification = "_Notification";
+	}
+
+	public new class PropertyName : Node.PropertyName
+	{
+	}
+
+	public new class SignalName : Node.SignalName
+	{
+	}
+
 	private const float LongPressSeconds = 0.55f;
 	private const float LongPressMoveTolerance = 14.0f;
 	// Two fingers tapping the screen is the only gesture that reaches ui_cancel on iOS, and
@@ -26,26 +50,37 @@ public partial class TouchInputAdapter : Node
 	// window is wide enough to accept that while still being far shorter than the long press
 	// that opens the card details.
 	private const float TwoFingerTapSeconds = 0.60f;
+	private const float TwoFingerMoveTolerance = 24.0f;
+	private const double StalePointTimeoutSeconds = 10.0;
+	private const ulong LeftReleaseSuppressWindowMs = 1500;
 
-	private readonly Dictionary<int, TouchPoint> _points = new Dictionary<int, TouchPoint>();
+	private static readonly Dictionary<int, TouchPoint> _points = new Dictionary<int, TouchPoint>();
 
-	private bool _longPressFired;
-	private double _firstTouchAt;
-	private int _maxConcurrentTouches;
-	private bool _twoFingerTapCandidate;
+	private static bool _autoloadActive;
+	private static bool _longPressFired;
+	private static double _firstTouchAt;
+	private static int _maxConcurrentTouches;
+	private static bool _twoFingerTapCandidate;
+	private static bool _twoFingerMoved;
+	private static bool _suppressNextLeftRelease;
+	private static ulong _suppressLeftReleaseExpiresMs;
+
+	public static bool IsAutoloadActive => _autoloadActive;
 
 	private readonly struct TouchPoint
 	{
 		public readonly Vector2 StartPosition;
 		public readonly Vector2 Position;
 		public readonly double StartTime;
+		public readonly double LastSeenTime;
 		public readonly bool Moved;
 
-		public TouchPoint(Vector2 startPosition, Vector2 position, double startTime, bool moved)
+		public TouchPoint(Vector2 startPosition, Vector2 position, double startTime, double lastSeenTime, bool moved)
 		{
 			StartPosition = startPosition;
 			Position = position;
 			StartTime = startTime;
+			LastSeenTime = lastSeenTime;
 			Moved = moved;
 		}
 	}
@@ -54,16 +89,105 @@ public partial class TouchInputAdapter : Node
 	{
 		// 触摸事件必须能在 _Input 里看到，即使游戏暂停或界面吞事件。
 		ProcessMode = ProcessModeEnum.Always;
+		_autoloadActive = true;
+		ClearAllTouches();
 		try
 		{
 			MegaCrit.Sts2.Core.Audio.AudioExtensionProbe.RunOnce();
 		}
-		catch (System.Exception)
+		catch (Exception)
 		{
 		}
 	}
 
+	public override void _ExitTree()
+	{
+		_autoloadActive = false;
+		ClearAllTouches();
+		base._ExitTree();
+	}
+
+	public override void _Notification(int what)
+	{
+		HandleNotification(what);
+	}
+
 	public override void _Input(InputEvent inputEvent)
+	{
+		ProcessTouchInput(inputEvent);
+	}
+
+	public override void _Process(double delta)
+	{
+		Tick(GetViewport());
+	}
+
+	/// <summary>
+	/// 供 NGame 在旧 PCK 未包含本脚本占位符导致 autoload 未挂载时兜底驱动。
+	/// 一旦 autoload 自身已就绪（_autoloadActive == true），兜底入口直接跳过，绝不重复触发。
+	/// </summary>
+	internal static void FallbackProcessInput(InputEvent inputEvent)
+	{
+		if (!_autoloadActive)
+		{
+			ProcessTouchInput(inputEvent);
+		}
+	}
+
+	internal static void FallbackTick(Viewport? viewport)
+	{
+		if (!_autoloadActive)
+		{
+			Tick(viewport);
+		}
+	}
+
+	internal static void FallbackNotification(int what)
+	{
+		if (!_autoloadActive)
+		{
+			HandleNotification(what);
+		}
+	}
+
+	/// <summary>
+	/// 当单指长按已经触发合成右键，或双指轻点刚发出 ui_cancel 后，松手瞬间 Godot 的
+	/// emulate_mouse_from_touch 仍会补发一次模拟左键抬起。NClickableControl 调用此方法
+	/// 消费该抑制标记，避免松手误触发按钮或把刚打开的详情面板又点掉。
+	/// </summary>
+	internal static bool ConsumeSuppressedLeftRelease()
+	{
+		if (!_suppressNextLeftRelease)
+		{
+			return false;
+		}
+		_suppressNextLeftRelease = false;
+		return Time.GetTicksMsec() <= _suppressLeftReleaseExpiresMs;
+	}
+
+	private static void ArmLeftReleaseSuppression()
+	{
+		_suppressNextLeftRelease = true;
+		_suppressLeftReleaseExpiresMs = Time.GetTicksMsec() + LeftReleaseSuppressWindowMs;
+	}
+
+	private static void HandleNotification(int what)
+	{
+		// 系统手势（控制中心、通知中心、Home 条上滑或切后台）可能会吞掉触点抬起事件；
+		// 失焦或暂停时立即清空状态机，避免幽灵触点永久锁死长按与双指返回。
+		if (what == 1005 || what == 2015 || what == 2017)
+		{
+			ClearAllTouches();
+		}
+	}
+
+	private static void ClearAllTouches()
+	{
+		_points.Clear();
+		ResetGestureState();
+	}
+
+	private static void ProcessTouchInput(InputEvent inputEvent)
 	{
 		switch (inputEvent)
 		{
@@ -76,8 +200,29 @@ public partial class TouchInputAdapter : Node
 		}
 	}
 
-	public override void _Process(double delta)
+	private static void Tick(Viewport? viewport)
 	{
+		if (_points.Count == 0)
+		{
+			return;
+		}
+
+		double now = Time.GetTicksMsec() / 1000.0;
+		bool hasStale = false;
+		foreach (KeyValuePair<int, TouchPoint> pair in _points)
+		{
+			if (now - pair.Value.LastSeenTime >= StalePointTimeoutSeconds)
+			{
+				hasStale = true;
+				break;
+			}
+		}
+		if (hasStale)
+		{
+			ClearAllTouches();
+			return;
+		}
+
 		if (_points.Count != 1 || _longPressFired)
 		{
 			return;
@@ -90,19 +235,20 @@ public partial class TouchInputAdapter : Node
 			{
 				return;
 			}
-			if (Time.GetTicksMsec() / 1000.0 - point.StartTime < LongPressSeconds)
+			if (now - point.StartTime < LongPressSeconds)
 			{
 				return;
 			}
 
 			_longPressFired = true;
-			EmitRightClick(point.Position, pressed: true);
-			EmitRightClick(point.Position, pressed: false);
+			ArmLeftReleaseSuppression();
+			EmitRightClick(viewport, point.Position, pressed: true);
+			EmitRightClick(viewport, point.Position, pressed: false);
 			return;
 		}
 	}
 
-	private void HandleTouch(InputEventScreenTouch touch)
+	private static void HandleTouch(InputEventScreenTouch touch)
 	{
 		double now = Time.GetTicksMsec() / 1000.0;
 
@@ -114,17 +260,26 @@ public partial class TouchInputAdapter : Node
 				_maxConcurrentTouches = 1;
 				_longPressFired = false;
 				_twoFingerTapCandidate = false;
+				_twoFingerMoved = false;
+				_suppressNextLeftRelease = false;
+				_points[touch.Index] = new TouchPoint(touch.Position, touch.Position, now, now, moved: false);
+				return;
 			}
-			else
+
+			bool alreadyTracked = _points.ContainsKey(touch.Index);
+			_points[touch.Index] = new TouchPoint(touch.Position, touch.Position, now, now, moved: false);
+			if (!alreadyTracked)
 			{
-				_maxConcurrentTouches = Math.Max(_maxConcurrentTouches, _points.Count + 1);
-				if (_points.Count + 1 >= 2)
+				_maxConcurrentTouches = Math.Max(_maxConcurrentTouches, _points.Count);
+				if (_points.Count == 2 && _maxConcurrentTouches == 2)
 				{
 					_twoFingerTapCandidate = true;
 				}
+				else if (_points.Count > 2)
+				{
+					_twoFingerTapCandidate = false;
+				}
 			}
-
-			_points[touch.Index] = new TouchPoint(touch.Position, touch.Position, now, moved: false);
 			return;
 		}
 
@@ -143,11 +298,13 @@ public partial class TouchInputAdapter : Node
 		if (hadPoint && _points.Count == 0)
 		{
 			bool twoFingerTap = _twoFingerTapCandidate
-				&& _maxConcurrentTouches >= 2
+				&& !_twoFingerMoved
+				&& _maxConcurrentTouches == 2
 				&& now - _firstTouchAt <= TwoFingerTapSeconds;
 
 			if (twoFingerTap)
 			{
+				ArmLeftReleaseSuppression();
 				EmitAction("ui_cancel");
 			}
 
@@ -155,27 +312,33 @@ public partial class TouchInputAdapter : Node
 		}
 	}
 
-	private void HandleDrag(InputEventScreenDrag drag)
+	private static void HandleDrag(InputEventScreenDrag drag)
 	{
 		if (!_points.TryGetValue(drag.Index, out TouchPoint point))
 		{
 			return;
 		}
 
-		bool moved = point.Moved
-			|| point.StartPosition.DistanceTo(drag.Position) > LongPressMoveTolerance;
+		float dist = point.StartPosition.DistanceTo(drag.Position);
+		bool moved = point.Moved || dist > LongPressMoveTolerance;
+		if (dist > TwoFingerMoveTolerance)
+		{
+			_twoFingerMoved = true;
+		}
 
-		_points[drag.Index] = new TouchPoint(point.StartPosition, drag.Position, point.StartTime, moved);
+		double now = Time.GetTicksMsec() / 1000.0;
+		_points[drag.Index] = new TouchPoint(point.StartPosition, drag.Position, point.StartTime, now, moved);
 	}
 
-	private void ResetGestureState()
+	private static void ResetGestureState()
 	{
 		_maxConcurrentTouches = 0;
 		_longPressFired = false;
 		_twoFingerTapCandidate = false;
+		_twoFingerMoved = false;
 	}
 
-	private static void EmitRightClick(Vector2 position, bool pressed)
+	private static void EmitRightClick(Viewport? viewport, Vector2 position, bool pressed)
 	{
 		InputEventMouseButton mouseButton = new InputEventMouseButton
 		{
@@ -185,7 +348,18 @@ public partial class TouchInputAdapter : Node
 			GlobalPosition = position,
 			ButtonMask = pressed ? MouseButtonMask.Right : 0
 		};
-		Input.ParseInputEvent(mouseButton);
+		// _Input 收到的 InputEventScreenTouch.Position 已经由 Viewport::_make_input_local
+		// 变换到了 canvas 逻辑坐标。若直接丢给 Input.ParseInputEvent，引擎会再乘一次
+		// stretch_transform 的逆矩阵，导致右键点击在 iPhone/iPad 上偏移数百像素。
+		// 用 Viewport.PushInput(..., inLocalCoords: true) 保持单次变换、精准落点。
+		if (viewport != null && GodotObject.IsInstanceValid(viewport))
+		{
+			viewport.PushInput(mouseButton, inLocalCoords: true);
+		}
+		else
+		{
+			Input.ParseInputEvent(mouseButton);
+		}
 	}
 
 	private static void EmitAction(string action)
@@ -203,5 +377,100 @@ public partial class TouchInputAdapter : Node
 			Pressed = false
 		};
 		Input.ParseInputEvent(release);
+	}
+
+	[EditorBrowsable(EditorBrowsableState.Never)]
+	internal static List<MethodInfo> GetGodotMethodList()
+	{
+		List<MethodInfo> list = new List<MethodInfo>(5);
+		list.Add(new MethodInfo(MethodName._Ready, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
+		list.Add(new MethodInfo(MethodName._ExitTree, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
+		list.Add(new MethodInfo(MethodName._Notification, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, new List<PropertyInfo>
+		{
+			new PropertyInfo(Variant.Type.Int, "what", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false)
+		}, null));
+		list.Add(new MethodInfo(MethodName._Input, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, new List<PropertyInfo>
+		{
+			new PropertyInfo(Variant.Type.Object, "inputEvent", PropertyHint.None, "", PropertyUsageFlags.Default, new StringName("InputEvent"), exported: false)
+		}, null));
+		list.Add(new MethodInfo(MethodName._Process, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, new List<PropertyInfo>
+		{
+			new PropertyInfo(Variant.Type.Float, "delta", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false)
+		}, null));
+		return list;
+	}
+
+	[EditorBrowsable(EditorBrowsableState.Never)]
+	protected override bool InvokeGodotClassMethod(in godot_string_name method, NativeVariantPtrArgs args, out godot_variant ret)
+	{
+		if (method == MethodName._Ready && args.Count == 0)
+		{
+			_Ready();
+			ret = default(godot_variant);
+			return true;
+		}
+		if (method == MethodName._ExitTree && args.Count == 0)
+		{
+			_ExitTree();
+			ret = default(godot_variant);
+			return true;
+		}
+		if (method == MethodName._Notification && args.Count == 1)
+		{
+			_Notification(VariantUtils.ConvertTo<int>(in args[0]));
+			ret = default(godot_variant);
+			return true;
+		}
+		if (method == MethodName._Input && args.Count == 1)
+		{
+			_Input(VariantUtils.ConvertTo<InputEvent>(in args[0]));
+			ret = default(godot_variant);
+			return true;
+		}
+		if (method == MethodName._Process && args.Count == 1)
+		{
+			_Process(VariantUtils.ConvertTo<double>(in args[0]));
+			ret = default(godot_variant);
+			return true;
+		}
+		return base.InvokeGodotClassMethod(in method, args, out ret);
+	}
+
+	[EditorBrowsable(EditorBrowsableState.Never)]
+	protected override bool HasGodotClassMethod(in godot_string_name method)
+	{
+		if (method == MethodName._Ready)
+		{
+			return true;
+		}
+		if (method == MethodName._ExitTree)
+		{
+			return true;
+		}
+		if (method == MethodName._Notification)
+		{
+			return true;
+		}
+		if (method == MethodName._Input)
+		{
+			return true;
+		}
+		if (method == MethodName._Process)
+		{
+			return true;
+		}
+		return base.HasGodotClassMethod(in method);
+	}
+
+	[EditorBrowsable(EditorBrowsableState.Never)]
+	protected override void SaveGodotObjectData(GodotSerializationInfo info)
+	{
+		base.SaveGodotObjectData(info);
+	}
+
+	[EditorBrowsable(EditorBrowsableState.Never)]
+	protected override void RestoreGodotObjectData(GodotSerializationInfo info)
+	{
+		base.RestoreGodotObjectData(info);
 	}
 }

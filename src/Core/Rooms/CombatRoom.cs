@@ -238,8 +238,22 @@ public class CombatRoom : AbstractRoom, ICombatRoomVisuals
 				await game.AwaitProcessFrame();
 			}
 			NCombatRoom.PrepareRoom(this, CombatRoomMode.ActiveCombat, CombatState.RunState);
+			// Yield one frame AFTER PrepareRoom so the 2000-node scene instantiation lands in its
+			// own frame instead of colliding with NCombatRoom._Ready() inside SetCurrentRoom().
+			if (game != null)
+			{
+				await game.AwaitProcessFrame();
+			}
 			Perf.Phase("combat.create-room");
-			NRun.Instance?.SetCurrentRoom(NCombatRoom.Create(this, CombatRoomMode.ActiveCombat));
+			if (NRun.Instance != null)
+			{
+				NRun.Instance.SetCurrentRoom(NCombatRoom.Create(this, CombatRoomMode.ActiveCombat));
+			}
+			else
+			{
+				NCombatRoom.ClearPreparedCreatureNodes();
+				NCombatRoom.DiscardPreparedRoom();
+			}
 		}
 		else
 		{

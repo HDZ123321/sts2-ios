@@ -117,21 +117,22 @@ public static class IslandAvatar
 	/// </summary>
 	private static string? Encode(CharacterModel character)
 	{
-		Image? source = LoadPortrait(character);
+		using Image? source = LoadPortrait(character);
 		if (source == null)
 		{
 			Log.Warn($"[Island] '{character.Id.Entry}' has no readable portrait texture");
 			return null;
 		}
 
-		// JPEG first: the lock-screen art is a painting, and PNG of a painting is enormous.
+		// JPEG first: composite onto dark island backing so transparent pixels never turn into
+		// arbitrary RGB garbage, then walk the size/quality ladder while disposing intermediates.
 		foreach (int edge in Edges)
 		{
 			if (edge < MinEdge)
 			{
 				continue;
 			}
-			Image scaled = Fit(source, edge);
+			using Image scaled = Fit(source, edge, flattenAlphaForJpeg: true);
 			foreach (float quality in Qualities)
 			{
 				if (TryWrite(scaled, edge, quality, jpeg: true, out string name, out long bytes))
@@ -149,7 +150,7 @@ public static class IslandAvatar
 			{
 				continue;
 			}
-			Image scaled = Fit(source, edge);
+			using Image scaled = Fit(source, edge, flattenAlphaForJpeg: false);
 			if (TryWrite(scaled, edge, 0f, jpeg: false, out string name, out long bytes))
 			{
 				Log.Info($"[Island] avatar for '{character.Id.Entry}': {scaled.GetWidth()}x{scaled.GetHeight()} png, {bytes.ToString(CultureInfo.InvariantCulture)} bytes");
@@ -189,10 +190,14 @@ public static class IslandAvatar
 			return false;
 		}
 		string candidate = jpeg ? Stem + ".jpg" : Stem + ".png";
+		string other = jpeg ? Stem + ".png" : Stem + ".jpg";
 		try
 		{
-			DeleteAll();
-			File.WriteAllBytes(AbsolutePath(candidate), buffer);
+			string target = AbsolutePath(candidate);
+			string tmp = target + ".tmp";
+			File.WriteAllBytes(tmp, buffer);
+			File.Move(tmp, target, overwrite: true);
+			Delete(UserPath(other));
 		}
 		catch (Exception ex)
 		{
@@ -246,7 +251,7 @@ public static class IslandAvatar
 	/// in a circle, so the frame is squared off around the centre first: a tall full-body portrait
 	/// squeezed into a circle otherwise arrives as a sliver of legs.
 	/// </summary>
-	private static Image Fit(Image source, int edge)
+	private static Image Fit(Image source, int edge, bool flattenAlphaForJpeg)
 	{
 		Image image = (Image)source.Duplicate();
 		if (image.GetFormat() != Image.Format.Rgba8)
@@ -260,13 +265,15 @@ public static class IslandAvatar
 			return image;
 		}
 		int side = Math.Min(width, height);
-		if (side > edge)
+		if (width != height && side > 0)
 		{
 			// Crop to a square around the middle, biased upward: portraits carry faces in the
 			// upper half, so a centred square cuts the head off.
 			int left = Math.Max(0, (width - side) / 2);
 			int top = Math.Max(0, (int)((height - side) * 0.25f));
-			image = image.GetRegion(new Rect2I(left, top, side, side));
+			Image cropped = image.GetRegion(new Rect2I(left, top, side, side));
+			image.Dispose();
+			image = cropped;
 		}
 		int longEdge = Math.Max(image.GetWidth(), image.GetHeight());
 		if (longEdge > edge)
@@ -275,6 +282,14 @@ public static class IslandAvatar
 			int targetWidth = Math.Max(1, (int)MathF.Round(image.GetWidth() * scale));
 			int targetHeight = Math.Max(1, (int)MathF.Round(image.GetHeight() * scale));
 			image.Resize(targetWidth, targetHeight, Image.Interpolation.Lanczos);
+		}
+		if (flattenAlphaForJpeg)
+		{
+			Image backdrop = Image.CreateEmpty(image.GetWidth(), image.GetHeight(), useMipmaps: false, Image.Format.Rgba8);
+			backdrop.Fill(new Color(0.08f, 0.08f, 0.10f, 1f));
+			backdrop.BlendRect(image, new Rect2I(0, 0, image.GetWidth(), image.GetHeight()), Vector2I.Zero);
+			image.Dispose();
+			image = backdrop;
 		}
 		return image;
 	}

@@ -639,11 +639,11 @@ public static class ModelDb
 	{
 		if (_contentById.TryGetValue(id, out AbstractModel value))
 		{
-			return (T)value;
+			return value as T;
 		}
 		if (TryResolveMissing(id) && _contentById.TryGetValue(id, out AbstractModel value2))
 		{
-			return (T)value2;
+			return value2 as T;
 		}
 		return null;
 	}
@@ -659,7 +659,7 @@ public static class ModelDb
 	{
 		if (_contentById.TryGetValue(id, out AbstractModel value))
 		{
-			return (T)value;
+			return value as T;
 		}
 		return null;
 	}

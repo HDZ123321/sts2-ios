@@ -337,7 +337,11 @@ public class NCombatUi : Control
 		EndTurnButton.Initialize(state);
 		if (me.Character.ShouldAlwaysShowStarCounter)
 		{
-			EnergyCounterContainer.SetPosition(new Vector2(100f, 806f), keepOffsets: true);
+			// On 16:9 (1080p) Y=806 is 274px above the bottom edge. Anchoring relative to the live
+			// visible height keeps the Regent orb above the hand on taller 4:3 iPad canvases too.
+			float visibleHeight = GetViewport().GetVisibleRect().Size.Y;
+			float orbY = (visibleHeight > 0f) ? (visibleHeight - 274f) : 806f;
+			EnergyCounterContainer.SetPosition(new Vector2(100f, orbY), keepOffsets: true);
 		}
 		// Re-fit after the authored position above, otherwise the orb lands back under the inset.
 		NSafeAreaFit.Fit(EnergyCounterContainer);

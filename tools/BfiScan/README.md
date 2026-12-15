@@ -13,7 +13,7 @@
 
 `beforefieldinit` 只管静态构造。v0.113.1 上真正炸的是 `BlitzRunModel`（index 26）的 cctor
 要 `ModelDb.Enchantment<Sharp>()`（index 804）—— 这是 BfiScan 的领域，判据是
-`bfi+cctor` 计数等于 **2568**。
+`BfiScan` 输出 `problems: 0`（退出码 `0`）且 `TypeFlags` 的精确 cctor 数量不超过 6。
 
 而 `Alpha`（index 1867）是在**实例构造函数**里读 `Beta`（index 1871），BfiScan 看不见。
 这处已经被 `ModelDb.Get<T>()` 的 `TryResolveMissing` 兜住（按需构造 + `_resolving` 挡重入），
@@ -26,8 +26,8 @@
 dotnet run --project tools/BfiScan -- .godot/mono/temp/bin/Release/sts2.dll
 dotnet run --project tools/CtorScan -- .godot/mono/temp/bin/Release/sts2.dll --verbose
 
-# 想放宽调用递归深度
-dotnet run --project tools/CtorScan -- sts2.dll --max-depth 6
+# 想放宽调用递归深度或当回归门禁（超过允许条数时返回非零退出码）
+dotnet run --project tools/CtorScan -- sts2.dll --max-depth 6 --max-problems 2
 ```
 
 两边都报 `scanned PRECISE cctors: 0` / `problems: 0` 才算干净。上游原版 DLL 应当也是

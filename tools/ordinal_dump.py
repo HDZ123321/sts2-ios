@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Dump the library-ordinal distribution of a Mach-O's undefined symbols.
 
 The high byte of n_desc holds the ordinal of the LC_LOAD_DYLIB the symbol comes
@@ -6,10 +7,12 @@ later library, which would repoint every symbol that referenced ordinal >= N.
 Before touching the command list we need to know whether the entry we want to
 remove is actually referenced at all.
 """
+import os
 import struct
 import sys
 from collections import Counter
 
+MH_MAGIC_64 = 0xFEEDFACF
 LC_SEGMENT_64 = 0x19
 LC_SYMTAB = 0x2
 LC_DYSYMTAB = 0xB
@@ -46,7 +49,10 @@ def symtab(buf, cmds):
 
 
 def analyze(path):
-    buf = open(path, "rb").read()
+    with open(path, "rb") as fh:
+        buf = fh.read()
+    if len(buf) < 32 or struct.unpack_from("<I", buf, 0)[0] != MH_MAGIC_64:
+        raise SystemExit(f"{os.path.basename(path)}: not a 64-bit little-endian Mach-O")
     cmds = load_commands(buf)
     libs = dylibs(buf, cmds)
     symoff, nsyms, stroff, strsize = symtab(buf, cmds)
@@ -88,5 +94,7 @@ def analyze(path):
 
 
 if __name__ == "__main__":
-    p = sys.argv[1] if len(sys.argv) > 1 else r"E:\sts2_port\_ipa_probe\sts2"
-    analyze(p)
+    if len(sys.argv) < 2:
+        sys.stderr.write("usage: ordinal_dump.py <macho-path>\n")
+        sys.exit(2)
+    analyze(sys.argv[1])

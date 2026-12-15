@@ -15,14 +15,15 @@ namespace MegaCrit.Sts2.Core.Models.Events;
 
 public sealed class ColorfulPhilosophers : EventModel
 {
-	private static IEnumerable<CardPoolModel> CardPoolColorOrder => new global::_003C_003Ez__ReadOnlyArray<CardPoolModel>(new CardPoolModel[6]
+	private static IEnumerable<CardPoolModel> CardPoolColorOrder => new global::_003C_003Ez__ReadOnlyArray<CardPoolModel>(new CardPoolModel[7]
 	{
 		ModelDb.CardPool<NecrobinderCardPool>(),
 		ModelDb.CardPool<IroncladCardPool>(),
 		ModelDb.CardPool<RegentCardPool>(),
 		ModelDb.CardPool<FoolCardPool>(),
 		ModelDb.CardPool<SilentCardPool>(),
-		ModelDb.CardPool<DefectCardPool>()
+		ModelDb.CardPool<DefectCardPool>(),
+		ModelDb.CardPool<global::Watcher.Code.Character.WatcherCardPool>()
 	});
 
 	protected override IEnumerable<DynamicVar> CanonicalVars => new global::_003C_003Ez__ReadOnlySingleElementList<DynamicVar>(new CardsVar(3));
@@ -41,7 +42,17 @@ public sealed class ColorfulPhilosophers : EventModel
 		{
 			if (character.CardPool != cardPool && list2.Contains(cardPool))
 			{
-				list.Add(new EventOption(this, () => OfferRewards(cardPool), "COLORFUL_PHILOSOPHERS.pages.INITIAL.options." + cardPool.EnergyColorName.ToUpperInvariant()));
+				string optionPrefix = "COLORFUL_PHILOSOPHERS.pages.INITIAL.options.";
+				string optionKey = optionPrefix + cardPool.EnergyColorName.ToUpperInvariant();
+				if (cardPool is BaseLib.Abstracts.CustomCardPoolModel)
+				{
+					string customKey = optionPrefix + cardPool.Id;
+					if (Localization.LocString.Exists("events", customKey + ".title"))
+					{
+						optionKey = customKey;
+					}
+				}
+				list.Add(new EventOption(this, () => OfferRewards(cardPool), optionKey));
 			}
 		}
 		int num = Mathf.Min(3, list.Count);

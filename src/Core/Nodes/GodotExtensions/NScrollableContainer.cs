@@ -212,6 +212,10 @@ public class NScrollableContainer : Control
 	/// </summary>
 	private ulong _lastDragSampleMsec;
 
+	private bool _hasScreenDragVelocity;
+
+	private float _pendingMouseDeltaY;
+
 	private const float _flingFriction = 4.5f;
 
 	private const float _minFlingVelocity = 120f;
@@ -382,7 +386,7 @@ public class NScrollableContainer : Control
 			{
 				if (_isDragging)
 				{
-					TrackDragVelocity(inputEventScreenDrag.ScreenVelocity.Y);
+					TrackScreenDragVelocity(inputEventScreenDrag.ScreenVelocity.Y);
 				}
 				return;
 			}
@@ -399,6 +403,8 @@ public class NScrollableContainer : Control
 					_targetDragPosY = _startDragPosY;
 					_flingVelocityY = 0f;
 					_lastDragSampleMsec = 0uL;
+					_hasScreenDragVelocity = false;
+					_pendingMouseDeltaY = 0f;
 				}
 				else
 				{
@@ -409,19 +415,58 @@ public class NScrollableContainer : Control
 			{
 				_isDragging = false;
 				_flingVelocityY = 0f;
+				_hasScreenDragVelocity = false;
+				_pendingMouseDeltaY = 0f;
 			}
 		}
 		else if (_isDragging)
 		{
 			_targetDragPosY += inputEventMouseMotion.Relative.Y;
-			TrackDragVelocity(inputEventMouseMotion.Relative.Y);
+			// On touch screens Godot emits both InputEventScreenDrag and a synthesized
+			// InputEventMouseMotion for the same finger. Once ScreenDrag velocity is live, skip
+			// differentiating the duplicate mouse motion so the two streams cannot corrupt each other.
+			if (!_hasScreenDragVelocity)
+			{
+				TrackDragVelocity(inputEventMouseMotion.Relative.Y);
+			}
 		}
 	}
 
 	/// <summary>
-	/// Folds one drag sample into the running fling velocity. Samples are normalised to per-second
-	/// units so the same code works at 30, 60 or 120 fps, and stale samples restart the measurement
-	/// instead of producing an enormous spike.
+	/// Folds an <see cref="T:Godot.InputEventScreenDrag" /> screen velocity (already in screen
+	/// pixels per second) into canvas-space fling velocity without dividing by elapsed time again.
+	/// </summary>
+	private void TrackScreenDragVelocity(float screenVelocityY)
+	{
+		float scaleY = 1f;
+		Viewport? viewport = GetViewport();
+		if (viewport != null)
+		{
+			Vector2 visibleSize = viewport.GetVisibleRect().Size;
+			Vector2I windowSize = DisplayServer.WindowGetSize();
+			if (visibleSize.Y > 0f && windowSize.Y > 0)
+			{
+				scaleY = (float)windowSize.Y / visibleSize.Y;
+			}
+		}
+		float canvasVelocityY = Mathf.Clamp(screenVelocityY / scaleY, 0f - _maxFlingVelocity, _maxFlingVelocity);
+		ulong now = Time.GetTicksMsec();
+		if (!_hasScreenDragVelocity || _lastDragSampleMsec == 0uL || now - _lastDragSampleMsec > _dragSampleMaxAgeMsec)
+		{
+			_flingVelocityY = canvasVelocityY;
+		}
+		else
+		{
+			_flingVelocityY = Mathf.Lerp(_flingVelocityY, canvasVelocityY, 0.35f);
+		}
+		_lastDragSampleMsec = now;
+		_hasScreenDragVelocity = true;
+	}
+
+	/// <summary>
+	/// Folds one mouse-motion displacement sample (canvas pixels) into the running fling velocity.
+	/// Samples are normalised to per-second units so the same code works at 30, 60 or 120 fps, and
+	/// stale samples restart the measurement instead of producing an enormous spike.
 	/// </summary>
 	private void TrackDragVelocity(float deltaY)
 	{
@@ -429,15 +474,18 @@ public class NScrollableContainer : Control
 		if (_lastDragSampleMsec == 0uL || now - _lastDragSampleMsec > _dragSampleMaxAgeMsec)
 		{
 			_lastDragSampleMsec = now;
+			_pendingMouseDeltaY = 0f;
 			return;
 		}
+		_pendingMouseDeltaY += deltaY;
 		ulong elapsed = now - _lastDragSampleMsec;
-		if (elapsed == 0uL)
+		if (elapsed < 4uL)
 		{
 			return;
 		}
 		_lastDragSampleMsec = now;
-		float instantVelocity = deltaY * 1000f / (float)elapsed;
+		float instantVelocity = Mathf.Clamp(_pendingMouseDeltaY * 1000f / (float)elapsed, 0f - _maxFlingVelocity, _maxFlingVelocity);
+		_pendingMouseDeltaY = 0f;
 		_flingVelocityY = Mathf.Lerp(_flingVelocityY, instantVelocity, 0.35f);
 	}
 

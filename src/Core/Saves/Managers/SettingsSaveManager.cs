@@ -70,9 +70,10 @@ public class SettingsSaveManager
 			if (MobileDevice.IsPhone)
 			{
 				// Phones get a tighter frame budget than tablets: 60 fps is already the panel limit on
-				// most of them, and anything above it just drains the battery.
-				settings.FpsLimit = 60;
-				settings.Msaa = 2;
+				// most of them, and 2D MSAA doubles bandwidth without visible gain.
+				settings.FpsLimit = MobileGraphicsProfile.MaxFrameRate;
+				settings.Msaa = 0;
+				settings.VSync = VSyncType.On;
 			}
 			else if (MobileDevice.IsTablet)
 			{
@@ -81,6 +82,7 @@ public class SettingsSaveManager
 				// 2D, where multisampling costs bandwidth and buys nothing.
 				settings.FpsLimit = MobileGraphicsProfile.TabletMaxFrameRate;
 				settings.Msaa = 0;
+				settings.VSync = VSyncType.On;
 			}
 		}
 	}

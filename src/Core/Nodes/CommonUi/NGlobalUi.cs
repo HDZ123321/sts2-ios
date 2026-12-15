@@ -198,6 +198,10 @@ public class NGlobalUi : Control
 
 	private void OnWindowChange()
 	{
+		if (_window.ContentScaleMode == Window.ContentScaleModeEnum.Viewport)
+		{
+			return;
+		}
 		if (SaveManager.Instance.SettingsSave.AspectRatioSetting == AspectRatioSetting.Auto)
 		{
 			float num = (float)_window.Size.X / (float)_window.Size.Y;

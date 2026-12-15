@@ -25,18 +25,19 @@
 ```
 Payload/sts2.app/sts2                    {{SIZE_STS2}}   主程序（libgodot 链接产物）
 Payload/sts2.app/Frameworks/sts2.dylib   {{SIZE_DYLIB}}   NativeAOT 产物（游戏逻辑）
-Payload/sts2.app/Frameworks/libswift_Concurrency.dylib      7,741,808   Swift 并发运行时（back-deploy）
+Payload/sts2.app/Frameworks/libswift_Concurrency.dylib   {{SIZE_SWIFT}}   Swift 并发运行时（back-deploy）
 Payload/sts2.app/Frameworks/libspine_godot.ios.template_release.framework/
-  libspine_godot.ios.template_release                       1,273,248   spine-godot（骨骼动画）
+  libspine_godot.ios.template_release                    {{SIZE_SPINE}}   spine-godot（骨骼动画）
 Payload/sts2.app/Frameworks/fmod.ios.template_release.framework/
-  fmod.ios.template_release                                 4,287,144   fmod-godot（音频引擎）
-Payload/sts2.app/PlugIns/Sts2Island.appex/Sts2Island   {{SIZE_APPEX}}   灵动岛 Live Activity 扩展
-Payload/sts2.app/PlugIns/Sts2Island.appex/Info.plist            1,132   com.placeholder.sts2.island
+  fmod.ios.template_release                              {{SIZE_FMOD}}   fmod-godot（音频引擎）
+Payload/sts2.app/PlugIns/Sts2Island.appex/Sts2Island     {{SIZE_APPEX}}   灵动岛 Live Activity 扩展
+Payload/sts2.app/PlugIns/Sts2Island.appex/Info.plist     {{SIZE_APPEX_PLIST}}   com.placeholder.sts2.island
 Payload/sts2.app/sts2.pck                {{SIZE_PCK}}   全部游戏资源（含 13 个 FMOD bank）
-Payload/sts2.app/Watcher.pck                                 18,610,100   Watcher 角色资源
-Payload/sts2.app/RegentArt.pck                               34,585,560   Regent 动漫立绘
-Payload/sts2.app/RegentFemArt.pck                            62,555,600   Regent 女性立绘
-Payload/sts2.app/release_info.json                                 167   构建溯源
+Payload/sts2.app/Watcher.pck                             {{SIZE_WATCHER}}   Watcher 角色资源
+Payload/sts2.app/RegentArt.pck                           {{SIZE_REGENT_ART}}   Regent 动漫立绘
+Payload/sts2.app/RegentFemArt.pck                        {{SIZE_REGENT_FEM}}   Regent 女性立绘
+Payload/sts2.app/release_info.json                       {{SIZE_RELEASE_INFO}}   构建溯源
+Payload/sts2.app/Info.plist                              {{SIZE_PLIST}}
 ```
 
 三个原生库都被 `LC_LOAD_DYLIB` / `LC_LOAD_WEAK_DYLIB` 直接引用，**必须一起签通**：
@@ -188,7 +189,7 @@ Sts2IslandWidget       →  UIImage(data:) → 圆形 Image
 数据流不经过任何 RPC：C# 每秒组一次 `user://island_state.json`（内容没变就不写盘），Swift 侧每 0.5 秒轮询这个文件，驱动 `ActivityKit` 的请求 / 更新 / 结束。写文件失败只丢灵动岛，不影响帧率。
 
 ```json
-{"seq":12,"active":true,"hp":32,"maxHp":80,"floor":7,"act":2,"gold":143,"character":"铁甲战士"}
+{"active":true,"hp":32,"maxHp":80,"floor":7,"act":2,"gold":143,"character":"铁甲战士","avatar":"island_avatar.jpg"}
 ```
 
 约束：
@@ -196,7 +197,7 @@ Sts2IslandWidget       →  UIImage(data:) → 圆形 Image
 - 需要 **iOS 16.1+**。ActivityKit 是弱链接（`-weak_framework ActivityKit` + `-Xfrontend -disable-autolink-framework`），所以 14/15/16.0 照常启动，只是没有实时活动。
 - 需要在「设置 → 面容 ID 与密码/ App 设置」里允许**实时活动**；被拒绝时原因写在 `user://island_status.txt`。
 - 头像有 **4 KB 硬上限**：ActivityKit 把 attributes + contentState 归档后上限 4096 字节，超了 `Activity.request` 会抛 `attributesTooLarge`，整个实时活动都不出现（v26 之前就是这个症状）。现在编码阶梯是 边 132/112/96/80/64/48 px × JPEG 质量 0.85/0.7/0.55/0.4/0.28，预算 3000 字节，先 JPEG 后 PNG，仍超就不带头像发，不会因为一张头像把整个活动搞没。
-- 扩展是 `swiftc` 手工组装的 `.appex`（`tools/build_island_extension.py`），没加 Xcode target；`MH_APP_EXTENSION` 由脚本在链接后自己打进 Mach-O 头（macos-14 上 Xcode 15.4 的 ld 会忽略 `-application_extension`）。
+- 扩展是 `swiftc` 通过 `-parse-as-library` + `@main WidgetBundle` 与 `-Xlinker -application_extension` 手工组装的 `.appex`（`tools/build_island_extension.py`），没加 Xcode target。
 
 ### 屏幕与省电
 

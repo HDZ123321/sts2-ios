@@ -8,11 +8,18 @@ using Mono.Cecil.Cil;
 // Scan for the BlitzRunModel class of bug: a type whose static constructor reads
 // ModelDb.<Accessor><T>() for a T that ModelDb.Init has not built yet, i.e. T sits
 // LATER in AllAbstractModelSubtypes than the type whose cctor is running.
-if (args.Length < 1) { Console.Error.WriteLine("usage: bfiscan <built.dll>"); return 1; }
+if (args.Length < 1) { Console.Error.WriteLine("usage: bfiscan <built.dll> [search-dir ...]"); return 1; }
 
 string dll = args[0];
 var resolver = new DefaultAssemblyResolver();
 resolver.AddSearchDirectory(Path.GetDirectoryName(Path.GetFullPath(dll))!);
+for (int i = 1; i < args.Length; i++)
+{
+    if (Directory.Exists(args[i]))
+    {
+        resolver.AddSearchDirectory(Path.GetFullPath(args[i]));
+    }
+}
 using var asm = AssemblyDefinition.ReadAssembly(dll, new ReaderParameters { AssemblyResolver = resolver, ReadingMode = ReadingMode.Deferred });
 var mod = asm.MainModule;
 
@@ -109,4 +116,4 @@ foreach (var type in order)
 Console.WriteLine($"scanned PRECISE cctors (no beforefieldinit): {scanned}");
 Console.WriteLine($"problems: {problems.Count}");
 foreach (var p in problems.OrderBy(x => x, StringComparer.Ordinal)) Console.WriteLine("  " + p);
-return 0;
+return problems.Count > 0 ? 1 : 0;

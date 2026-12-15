@@ -84,15 +84,32 @@ public class NExhaustPileButton : NCombatCardPile
 
 	protected override PileType Pile => PileType.Exhaust;
 
+	private Window? _sizeChangedWindow;
+
 	public override void _Ready()
 	{
 		ConnectSignals();
 		base.Visible = false;
 		_viewport = GetViewport();
 		_posOffset = new Vector2(base.OffsetRight + 100f, 0f - base.OffsetBottom + 90f);
-		GetTree().Root.Connect(Viewport.SignalName.SizeChanged, Callable.From(SetAnimInOutPositions));
+		_sizeChangedWindow = GetTree().Root;
+		_sizeChangedWindow.Connect(Viewport.SignalName.SizeChanged, new Callable(this, MethodName.SetAnimInOutPositions));
 		SetAnimInOutPositions();
 		Disable();
+	}
+
+	public override void _ExitTree()
+	{
+		if (_sizeChangedWindow != null && GodotObject.IsInstanceValid(_sizeChangedWindow))
+		{
+			Callable callable = new Callable(this, MethodName.SetAnimInOutPositions);
+			if (_sizeChangedWindow.IsConnected(Viewport.SignalName.SizeChanged, callable))
+			{
+				_sizeChangedWindow.Disconnect(Viewport.SignalName.SizeChanged, callable);
+			}
+		}
+		_sizeChangedWindow = null;
+		base._ExitTree();
 	}
 
 	public override void Initialize(Player player)
@@ -121,8 +138,16 @@ public class NExhaustPileButton : NCombatCardPile
 
 	protected override void SetAnimInOutPositions()
 	{
-		_showPosition = NGame.Instance.SafeAreaEnd - _posOffset;
+		Vector2 prevShowPos = _showPosition;
+		Vector2 cornerEnd = (NGame.Instance != null)
+			? NGame.Instance.SafeAreaEnd
+			: (_viewport != null ? _viewport.GetVisibleRect().End : NGame.devResolution);
+		_showPosition = cornerEnd - _posOffset;
 		_hidePosition = _showPosition + _hideOffset;
+		if (IsInsideTree() && base.Visible && !IsPositionTweenRunning && base.Position == prevShowPos)
+		{
+			base.Position = _showPosition;
+		}
 	}
 
 	public override void AnimIn()
@@ -139,8 +164,9 @@ public class NExhaustPileButton : NCombatCardPile
 	[EditorBrowsable(EditorBrowsableState.Never)]
 	internal new static List<MethodInfo> GetGodotMethodList()
 	{
-		List<MethodInfo> list = new List<MethodInfo>(4);
+		List<MethodInfo> list = new List<MethodInfo>(5);
 		list.Add(new MethodInfo(MethodName._Ready, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
+		list.Add(new MethodInfo(MethodName._ExitTree, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
 		list.Add(new MethodInfo(MethodName.AddCard, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
 		list.Add(new MethodInfo(MethodName.SetAnimInOutPositions, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
 		list.Add(new MethodInfo(MethodName.AnimIn, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
@@ -154,6 +180,12 @@ public class NExhaustPileButton : NCombatCardPile
 		if (method == MethodName._Ready && args.Count == 0)
 		{
 			_Ready();
+			ret = default(godot_variant);
+			return true;
+		}
+		if (method == MethodName._ExitTree && args.Count == 0)
+		{
+			_ExitTree();
 			ret = default(godot_variant);
 			return true;
 		}
@@ -183,6 +215,10 @@ public class NExhaustPileButton : NCombatCardPile
 	protected override bool HasGodotClassMethod(in godot_string_name method)
 	{
 		if (method == MethodName._Ready)
+		{
+			return true;
+		}
+		if (method == MethodName._ExitTree)
 		{
 			return true;
 		}

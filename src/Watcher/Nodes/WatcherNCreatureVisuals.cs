@@ -36,8 +36,6 @@ public class WatcherNCreatureVisuals : NCreatureVisuals
 
 	private Node2D? _eye;
 
-	private static readonly System.Reflection.MethodInfo SetAnimationMethod = typeof(SpineAnimationAccess).GetMethods().First((System.Reflection.MethodInfo m) => m.Name == "SetAnimation" && m.GetParameters()[0].ParameterType == typeof(string));
-
 	private MegaSprite? SpineEye { get; set; }
 
 	private bool IsSpineEye
@@ -56,15 +54,10 @@ public class WatcherNCreatureVisuals : NCreatureVisuals
 
 	private void PlayEyeAnimation(string animation)
 	{
-		ParameterInfo[] parameters = SetAnimationMethod.GetParameters();
-		object[] array = new object[parameters.Length];
-		array[0] = animation;
-		for (int i = 1; i < parameters.Length; i++)
+		if (SpineEye != null)
 		{
-			array[i] = (parameters[i].HasDefaultValue ? parameters[i].DefaultValue : null);
+			SpineEyeAnimation.SetAnimation(animation);
 		}
-		object obj = SpineEyeAnimation;
-		SetAnimationMethod.Invoke(obj, array);
 	}
 
 	public override void _Ready()
@@ -78,6 +71,7 @@ public class WatcherNCreatureVisuals : NCreatureVisuals
 			{
 				GD.PushWarning($"Spine eye skeleton data failed to load for {base.Name}, disabling spine animation.");
 				SpineEye = null;
+				return;
 			}
 			PlayEyeAnimation("None");
 		}

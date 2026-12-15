@@ -51,6 +51,10 @@ public sealed class TouchOfOrobas : RelicModel
 		{
 			ModelDb.Relic<SongBow>().Id,
 			ModelDb.Relic<Storyteller>()
+		},
+		{
+			ModelDb.Relic<global::Watcher.Code.Relics.PureWater>().Id,
+			ModelDb.Relic<global::Watcher.Code.Relics.HolyWater>()
 		}
 	};
 
@@ -123,6 +127,14 @@ public sealed class TouchOfOrobas : RelicModel
 
 	public RelicModel GetUpgradedStarterRelic(RelicModel starterRelic)
 	{
+		if (starterRelic is BaseLib.Abstracts.CustomRelicModel customRelic)
+		{
+			RelicModel? customReplacement = customRelic.GetUpgradeReplacement();
+			if (customReplacement != null)
+			{
+				return customReplacement;
+			}
+		}
 		if (RefinementUpgrades.TryGetValue(starterRelic.Id, out RelicModel value))
 		{
 			return value;

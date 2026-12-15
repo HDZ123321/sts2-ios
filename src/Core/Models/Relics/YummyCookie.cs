@@ -18,23 +18,35 @@ public sealed class YummyCookie : RelicModel
 
 	public override bool HasUponPickupEffect => true;
 
+	private CharacterModel ResolveCharacterForIcon()
+	{
+		if (base.IsCanonical || base.Owner == null)
+		{
+			if (_cachedRandomCharacter == null)
+			{
+				_cachedRandomCharacter = Rng.Chaotic.NextItem(ModelDb.AllCharacters);
+			}
+			return _cachedRandomCharacter;
+		}
+		return base.Owner.Character;
+	}
+
+	private BaseLib.Patches.UI.RelicIconData? ResolveCustomCookieIcon()
+	{
+		return (ResolveCharacterForIcon() as BaseLib.Abstracts.CustomCharacterModel)?.CustomYummyCookie;
+	}
+
+	public override string PackedIconPath => ResolveCustomCookieIcon()?.PackedIconPath ?? base.PackedIconPath;
+
+	protected override string PackedIconOutlinePath => ResolveCustomCookieIcon()?.PackedIconOutlinePath ?? base.PackedIconOutlinePath;
+
+	protected override string BigIconPath => ResolveCustomCookieIcon()?.BigIconPath ?? base.BigIconPath;
+
 	protected override string IconBaseName
 	{
 		get
 		{
-			CharacterModel characterModel;
-			if (base.IsCanonical || base.Owner == null)
-			{
-				if (_cachedRandomCharacter == null)
-				{
-					_cachedRandomCharacter = Rng.Chaotic.NextItem(ModelDb.AllCharacters);
-				}
-				characterModel = _cachedRandomCharacter;
-			}
-			else
-			{
-				characterModel = base.Owner.Character;
-			}
+			CharacterModel characterModel = ResolveCharacterForIcon();
 			if (!(characterModel is Ironclad))
 			{
 				if (!(characterModel is Silent))
