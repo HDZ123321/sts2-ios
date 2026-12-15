@@ -144,6 +144,12 @@ public class NAudioManager : Node
 
 	public override void _EnterTree()
 	{
+		if (OS.GetName() == "iOS")
+		{
+			Node proxy = GetNodeOrNull<Node>("Proxy");
+			proxy?.QueueFree();
+			return;
+		}
 		_audioNode = GetNode<Node>("Proxy");
 	}
 
@@ -155,7 +161,7 @@ public class NAudioManager : Node
 	/// <param name="usesLoopParam">Whether on not the event uses our standard "loop" parameter to end the loop.</param>
 	public void PlayLoop(string path, bool usesLoopParam)
 	{
-		if (!TestMode.IsOn)
+		if (!TestMode.IsOn && _audioNode != null)
 		{
 			_audioNode.Call(_playLoop, path, usesLoopParam);
 		}
@@ -167,7 +173,7 @@ public class NAudioManager : Node
 	/// <param name="path"></param>
 	public void StopLoop(string path)
 	{
-		if (!TestMode.IsOn)
+		if (!TestMode.IsOn && _audioNode != null)
 		{
 			_audioNode.Call(_stopLoop, path);
 		}
@@ -175,7 +181,7 @@ public class NAudioManager : Node
 
 	public void SetParam(string path, string param, float value)
 	{
-		if (!TestMode.IsOn)
+		if (!TestMode.IsOn && _audioNode != null)
 		{
 			_audioNode.Call(_setParam, path, param, value);
 		}
@@ -183,7 +189,7 @@ public class NAudioManager : Node
 
 	public void StopAllLoops()
 	{
-		if (!TestMode.IsOn)
+		if (!TestMode.IsOn && _audioNode != null)
 		{
 			_audioNode.Call(_stopAllLoops);
 		}
@@ -196,6 +202,10 @@ public class NAudioManager : Node
 			return;
 		}
 		if (PlayGodotStream(path, volume))
+		{
+			return;
+		}
+		if (_audioNode == null)
 		{
 			return;
 		}
@@ -272,7 +282,7 @@ public class NAudioManager : Node
 
 	public void PlayMusic(string music)
 	{
-		if (!TestMode.IsOn)
+		if (!TestMode.IsOn && _audioNode != null)
 		{
 			_audioNode.Call(_playMusic, music);
 		}
@@ -280,7 +290,7 @@ public class NAudioManager : Node
 
 	public void UpdateMusicParameter(string parameter, string value)
 	{
-		if (!NonInteractiveMode.IsActive)
+		if (!NonInteractiveMode.IsActive && _audioNode != null)
 		{
 			_audioNode.Call(_updateMusicParameterCallback, parameter, value);
 		}
@@ -288,7 +298,7 @@ public class NAudioManager : Node
 
 	public void StopMusic()
 	{
-		if (!TestMode.IsOn)
+		if (!TestMode.IsOn && _audioNode != null)
 		{
 			_audioNode.Call(_stopMusic);
 		}
@@ -296,7 +306,7 @@ public class NAudioManager : Node
 
 	public void SetMasterVol(float volume)
 	{
-		if (!TestMode.IsOn)
+		if (!TestMode.IsOn && _audioNode != null)
 		{
 			_audioNode.Call(_setMasterVolume, volume * volume);
 		}
@@ -304,7 +314,7 @@ public class NAudioManager : Node
 
 	public void SetSfxVol(float volume)
 	{
-		if (!TestMode.IsOn)
+		if (!TestMode.IsOn && _audioNode != null)
 		{
 			_audioNode.Call(_setSfxVolume, volume * volume);
 		}
@@ -312,7 +322,7 @@ public class NAudioManager : Node
 
 	public void SetAmbienceVol(float volume)
 	{
-		if (!TestMode.IsOn)
+		if (!TestMode.IsOn && _audioNode != null)
 		{
 			_audioNode.Call(_setAmbienceVolume, volume * volume);
 		}
@@ -320,7 +330,7 @@ public class NAudioManager : Node
 
 	public void SetBgmVol(float volume)
 	{
-		if (!TestMode.IsOn)
+		if (!TestMode.IsOn && _audioNode != null)
 		{
 			_audioNode.Call(_setBgmVolume, volume * volume);
 		}
