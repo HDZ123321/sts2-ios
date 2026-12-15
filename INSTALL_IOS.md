@@ -5,16 +5,16 @@
 | 项目 | 值 |
 |---|---|
 | 文件名 | `sts2-unsigned.ipa` |
-| 大小 | 1,469,683,834 字节（约 1402 MiB） |
-| SHA256 | `d3680f88aad5d53465a8fd1db971a867f538befa90557fcfe14f4af731cb2ad1` |
-| MD5 | `ee0aede0ee82c0d5dbf0caa5ea9a1553` |
+| 大小 | 1,468,957,501 字节（约 1401 MiB） |
+| SHA256 | `92efb7964a4e0376029eaa792a33e63b4a594646f94138f149927d0b103e94d7` |
+| MD5 | `6ad88ab26a2ab81538ac955be554e5a9` |
 | Bundle ID | `com.placeholder.sts2` |
 | 最低系统 | iOS 14.0（灵动岛要 16.1+） |
 | 架构 | arm64（真机，模拟器不支持） |
 | 签名 | **未签名**，需要自己签 |
 | 游戏版本 | 0.113.1 |
-| 源码 commit | `2edeca0cd35f375dce862490bdd5e2de1232e637` |
-| 构建 | GitHub Actions run `45142585216`（macos-15） |
+| 源码 commit | `982ba9f93947fd77c4951152bd398687d28ddabf` |
+| 构建 | GitHub Actions run `49473759686`（macos-15） |
 | 下载 | https://github.com/HDZ123321/sts2-ios/releases/download/v0.113.1-ios/sts2-unsigned.ipa |
 
 > 上面这几行与 release `v0.113.1-ios` 的资产逐字节一致；CI 每次构建后会跑
@@ -23,14 +23,14 @@
 包内结构：
 
 ```
-Payload/sts2.app/sts2                                    61,473,048   主程序（libgodot 链接产物）
-Payload/sts2.app/Frameworks/sts2.dylib                  242,552,584   NativeAOT 产物（游戏逻辑）
+Payload/sts2.app/sts2                                    61,492,032   主程序（libgodot 链接产物）
+Payload/sts2.app/Frameworks/sts2.dylib                  237,427,120   NativeAOT 产物（游戏逻辑）
 Payload/sts2.app/Frameworks/libswift_Concurrency.dylib    7,741,808   Swift 并发运行时（back-deploy）
 Payload/sts2.app/Frameworks/libspine_godot.ios.template_release.framework/
   libspine_godot.ios.template_release                     1,273,248   spine-godot（骨骼动画）
 Payload/sts2.app/Frameworks/fmod.ios.template_release.framework/
   fmod.ios.template_release                               4,287,144   fmod-godot（音频引擎）
-Payload/sts2.app/PlugIns/Sts2Island.appex/Sts2Island        242,744   灵动岛 Live Activity 扩展
+Payload/sts2.app/PlugIns/Sts2Island.appex/Sts2Island        242,688   灵动岛 Live Activity 扩展
 Payload/sts2.app/PlugIns/Sts2Island.appex/Info.plist          1,132   com.placeholder.sts2.island
 Payload/sts2.app/sts2.pck                             2,149,457,068   全部游戏资源（含 13 个 FMOD bank）
 Payload/sts2.app/Watcher.pck                             18,610,100   Watcher 角色资源
