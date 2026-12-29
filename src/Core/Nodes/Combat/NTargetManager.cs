@@ -343,9 +343,18 @@ public class NTargetManager : Node2D
 				switch (_targetMode)
 				{
 				case TargetMode.ReleaseMouseToTarget:
+					if (MobileDevice.IsTouchOnly)
+					{
+						UpdateTouchMagneticTarget();
+					}
 					if (HoveredNode != null)
 					{
 						flag = true;
+					}
+					else if (MobileDevice.IsTouchOnly)
+					{
+						flag = true;
+						cancel = true;
 					}
 					else
 					{
@@ -389,11 +398,20 @@ public class NTargetManager : Node2D
 		}
 	}
 
+	private Node? _directHoveredNode;
+
+	private NCreature? _magneticHoveredCreature;
+
 	public override void _Process(double delta)
 	{
 		if (_exitEarlyCondition != null && _exitEarlyCondition())
 		{
 			FinishTargeting(cancel: true);
+			return;
+		}
+		if (MobileDevice.IsTouchOnly && IsInSelection && _targetMode == TargetMode.ReleaseMouseToTarget)
+		{
+			UpdateTouchMagneticTarget();
 		}
 		if (HoveredNode is NCreature nCreature)
 		{
@@ -403,6 +421,122 @@ public class NTargetManager : Node2D
 				FinishTargeting(cancel: true);
 			}
 		}
+	}
+
+	private void UpdateTouchMagneticTarget()
+	{
+		if (!IsInSelection || _targetMode != TargetMode.ReleaseMouseToTarget)
+		{
+			return;
+		}
+		if (_directHoveredNode != null && GodotObject.IsInstanceValid(_directHoveredNode))
+		{
+			if (_magneticHoveredCreature != null && _magneticHoveredCreature != _directHoveredNode)
+			{
+				if (GodotObject.IsInstanceValid(_magneticHoveredCreature))
+				{
+					_magneticHoveredCreature.HideSingleSelectReticle();
+				}
+				_magneticHoveredCreature = null;
+			}
+			if (_directHoveredNode is NCreature directCreature && HoveredNode == directCreature)
+			{
+				_targetingArrow.SetTouchMagneticLock(directCreature.VfxSpawnPosition);
+			}
+			else
+			{
+				_targetingArrow.SetTouchMagneticLock(null);
+			}
+			return;
+		}
+		_directHoveredNode = null;
+
+		Viewport? vp = GetViewport();
+		if (vp == null)
+		{
+			return;
+		}
+		Vector2 pointerPos = vp.GetMousePosition();
+		Rect2 vis = vp.GetVisibleRect();
+		float safeBottom = ((NGame.Instance != null && NGame.Instance.SafeAreaRect.Size.Y > 0f) ? NGame.Instance.SafeAreaRect.End.Y : vis.Size.Y);
+		float arenaCutoffY = safeBottom - vis.Size.Y * 0.23f;
+		if (pointerPos.Y >= arenaCutoffY)
+		{
+			ClearTouchMagneticCreature();
+			return;
+		}
+
+		IEnumerable<NCreature>? creatures = NCombatRoom.Instance?.CreatureNodes;
+		if (creatures == null)
+		{
+			ClearTouchMagneticCreature();
+			return;
+		}
+
+		int validCount = 0;
+		NCreature? bestCreature = null;
+		float bestEdgeDist = float.MaxValue;
+		float bestCenterDist = float.MaxValue;
+		foreach (NCreature candidate in creatures)
+		{
+			if (candidate == null || !GodotObject.IsInstanceValid(candidate) || candidate.Entity == null || !candidate.Entity.IsHittable || !AllowedToTargetNode(candidate))
+			{
+				continue;
+			}
+			if (!Hook.ShouldAllowTargeting(candidate.Entity.CombatState, candidate.Entity, out _))
+			{
+				continue;
+			}
+			validCount++;
+			Rect2 hitRect = candidate.Hitbox.GetGlobalRect();
+			float clampedX = Mathf.Clamp(pointerPos.X, hitRect.Position.X, hitRect.End.X);
+			float clampedY = Mathf.Clamp(pointerPos.Y, hitRect.Position.Y, hitRect.End.Y);
+			float edgeDist = pointerPos.DistanceTo(new Vector2(clampedX, clampedY));
+			if (candidate == _magneticHoveredCreature)
+			{
+				edgeDist = Mathf.Max(0f, edgeDist - 18f);
+			}
+			float centerDist = pointerPos.DistanceTo(hitRect.GetCenter());
+			if (edgeDist < bestEdgeDist - 0.5f || (Mathf.Abs(edgeDist - bestEdgeDist) <= 0.5f && centerDist < bestCenterDist))
+			{
+				bestEdgeDist = edgeDist;
+				bestCenterDist = centerDist;
+				bestCreature = candidate;
+			}
+		}
+
+		float snapRadius = ((validCount == 1 && pointerPos.Y < safeBottom - vis.Size.Y * 0.28f) ? 290f : 165f);
+		if (bestCreature != null && bestEdgeDist <= snapRadius)
+		{
+			if (_magneticHoveredCreature != bestCreature)
+			{
+				if (_magneticHoveredCreature != null && GodotObject.IsInstanceValid(_magneticHoveredCreature))
+				{
+					OnCreatureUnhovered(_magneticHoveredCreature);
+				}
+				_magneticHoveredCreature = bestCreature;
+				OnCreatureHovered(bestCreature);
+			}
+			_targetingArrow.SetTouchMagneticLock(bestCreature.VfxSpawnPosition);
+		}
+		else
+		{
+			ClearTouchMagneticCreature();
+		}
+	}
+
+	private void ClearTouchMagneticCreature()
+	{
+		if (_magneticHoveredCreature != null)
+		{
+			NCreature prev = _magneticHoveredCreature;
+			_magneticHoveredCreature = null;
+			if (GodotObject.IsInstanceValid(prev))
+			{
+				OnCreatureUnhovered(prev);
+			}
+		}
+		_targetingArrow.SetTouchMagneticLock(null);
 	}
 
 	private void OnCombatEnded(CombatRoom _)
@@ -440,6 +574,8 @@ public class NTargetManager : Node2D
 			nRestSiteCharacter.Deselect();
 		}
 		HoveredNode = null;
+		_directHoveredNode = null;
+		_magneticHoveredCreature = null;
 		RunManager.Instance.InputSynchronizer.SyncLocalIsTargeting(isTargeting: false);
 	}
 
@@ -460,6 +596,8 @@ public class NTargetManager : Node2D
 		_exitEarlyCondition = exitEarlyCondition;
 		_nodeFilter = nodeFilter;
 		_targetMode = startingMode;
+		_directHoveredNode = null;
+		_magneticHoveredCreature = null;
 		SetProcess(enable: true);
 		NHoverTipSet.shouldBlockHoverTips = true;
 		EmitSignal(SignalName.TargetingBegan);
@@ -482,6 +620,8 @@ public class NTargetManager : Node2D
 		_exitEarlyCondition = exitEarlyCondition;
 		_nodeFilter = nodeFilter;
 		_targetMode = startingMode;
+		_directHoveredNode = null;
+		_magneticHoveredCreature = null;
 		SetProcess(enable: true);
 		NHoverTipSet.shouldBlockHoverTips = true;
 		EmitSignal(SignalName.TargetingBegan);
@@ -547,6 +687,15 @@ public class NTargetManager : Node2D
 		{
 			return;
 		}
+		_directHoveredNode = node;
+		if (_magneticHoveredCreature != null && _magneticHoveredCreature != node)
+		{
+			if (GodotObject.IsInstanceValid(_magneticHoveredCreature))
+			{
+				_magneticHoveredCreature.HideSingleSelectReticle();
+			}
+			_magneticHoveredCreature = null;
+		}
 		if (node is NCreature creature)
 		{
 			OnCreatureHovered(creature);
@@ -580,6 +729,10 @@ public class NTargetManager : Node2D
 
 	public void OnNodeUnhovered(Node node)
 	{
+		if (_directHoveredNode == node)
+		{
+			_directHoveredNode = null;
+		}
 		if (IsInSelection && AllowedToTargetNode(node))
 		{
 			if (node is NCreature creature)

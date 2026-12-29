@@ -55,6 +55,30 @@ public class NMegaLineEdit : LineEdit
 	public override void _Ready()
 	{
 		this.ApplyLocaleFontSubstitution(FontType.Regular, ThemeConstants.LineEdit.Font);
+		Connect(LineEdit.SignalName.TextSubmitted, Callable.From<string>(OnTextSubmittedCloseKeyboard));
+		Connect(Control.SignalName.FocusExited, Callable.From(OnFocusExitedCloseKeyboard));
+	}
+
+	private void OnTextSubmittedCloseKeyboard(string _)
+	{
+		Unedit();
+		ReleaseFocus();
+		PlatformUtil.CloseVirtualKeyboard();
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile)
+		{
+			DisplayServer.VirtualKeyboardHide();
+			NGame.Instance?.ResetMobileKeyboardAvoidance();
+		}
+	}
+
+	private void OnFocusExitedCloseKeyboard()
+	{
+		PlatformUtil.CloseVirtualKeyboard();
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile)
+		{
+			DisplayServer.VirtualKeyboardHide();
+			NGame.Instance?.ResetMobileKeyboardAvoidance();
+		}
 	}
 
 	public override void _GuiInput(InputEvent inputEvent)
@@ -80,6 +104,10 @@ public class NMegaLineEdit : LineEdit
 	{
 		Edit();
 		PlatformUtil.OpenVirtualKeyboard();
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile)
+		{
+			NGame.Instance?.ScheduleMobileKeyboardAvoidance(this);
+		}
 	}
 
 	/// <summary>

@@ -296,7 +296,7 @@ public class NMouseCardPlay : NCardPlay
 		await TargetSelection(targetMode);
 		if (!_cancellationTokenSource.IsCancellationRequested)
 		{
-			if (!IsCardInPlayZone())
+			if (_target == null && !IsCardInPlayZone())
 			{
 				CancelPlayCard();
 			}

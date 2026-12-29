@@ -239,10 +239,32 @@ public class NRestSiteButton : NButton
 		}
 	}
 
+	private static NRestSiteButton? _activeTouchPreviewButton;
+
+	internal bool HasActiveFocus => base.IsFocused || KeepTouchFocusOnRelease;
+
 	protected override void OnRelease()
 	{
 		if (!_isUnclickable)
 		{
+			if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly)
+			{
+				if (_activeTouchPreviewButton != this || !KeepTouchFocusOnRelease)
+				{
+					if (_activeTouchPreviewButton != null && _activeTouchPreviewButton != this && GodotObject.IsInstanceValid(_activeTouchPreviewButton))
+					{
+						_activeTouchPreviewButton.ForceClearTouchFocus();
+					}
+					_activeTouchPreviewButton = this;
+					KeepTouchFocusOnRelease = true;
+					MegaCrit.Sts2.Core.Helpers.MobileHaptics.Selection();
+					RefreshTextState();
+					return;
+				}
+				_activeTouchPreviewButton = null;
+				KeepTouchFocusOnRelease = false;
+				MegaCrit.Sts2.Core.Helpers.MobileHaptics.Light();
+			}
 			base.OnRelease();
 			TaskHelper.RunSafely(SelectOption(Option));
 		}
@@ -313,6 +335,11 @@ public class NRestSiteButton : NButton
 
 	protected override void OnUnfocus()
 	{
+		KeepTouchFocusOnRelease = false;
+		if (_activeTouchPreviewButton == this)
+		{
+			_activeTouchPreviewButton = null;
+		}
 		_currentTween?.Kill();
 		_currentTween = CreateTween().SetParallel();
 		_currentTween.TweenProperty(_visuals, "scale", Vector2.One, 1.0).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Expo);

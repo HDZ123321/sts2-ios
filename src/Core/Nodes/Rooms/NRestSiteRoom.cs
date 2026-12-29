@@ -617,6 +617,13 @@ public class NRestSiteRoom : Control, IScreenContext, IRoomWithProceedButton
 
 	public void FadeOutOptionDescription()
 	{
+		foreach (NRestSiteButton item in _choicesContainer.GetChildren().OfType<NRestSiteButton>())
+		{
+			if (item.HasActiveFocus)
+			{
+				return;
+			}
+		}
 		_descriptionTween?.Kill();
 		_descriptionTween = CreateTween();
 		_descriptionTween.TweenProperty(Description, "modulate:a", 0f, 1.0).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Expo)

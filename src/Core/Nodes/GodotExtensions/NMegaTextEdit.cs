@@ -174,6 +174,10 @@ public class NMegaTextEdit : Control
 			_isEditing = true;
 			TextEdit.TryGrabFocus();
 			PlatformUtil.OpenVirtualKeyboard();
+			if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile)
+			{
+				NGame.Instance?.ScheduleMobileKeyboardAvoidance(TextEdit);
+			}
 			NHotkeyManager.Instance?.AddBlockingScreen(this);
 			if (NControllerManager.Instance.IsUsingDirectionalNavigation)
 			{
@@ -189,6 +193,11 @@ public class NMegaTextEdit : Control
 			_isEditing = false;
 			_selectionReticle?.OnDeselect();
 			PlatformUtil.CloseVirtualKeyboard();
+			if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile)
+			{
+				DisplayServer.VirtualKeyboardHide();
+				NGame.Instance?.ResetMobileKeyboardAvoidance();
+			}
 			NHotkeyManager.Instance?.RemoveBlockingScreen(this);
 			this.TryGrabFocus();
 		}

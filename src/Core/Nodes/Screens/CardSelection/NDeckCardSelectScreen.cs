@@ -339,7 +339,8 @@ public sealed class NDeckCardSelectScreen : NCardGridSelectionScreen
 
 	public override void AfterOverlayShown()
 	{
-		if (_prefs.Cancelable)
+		base.AfterOverlayShown();
+		if (_prefs.Cancelable && !_previewContainer.Visible)
 		{
 			_closeButton.Enable();
 		}
@@ -347,6 +348,7 @@ public sealed class NDeckCardSelectScreen : NCardGridSelectionScreen
 
 	public override void AfterOverlayHidden()
 	{
+		base.AfterOverlayHidden();
 		_closeButton.Disable();
 	}
 

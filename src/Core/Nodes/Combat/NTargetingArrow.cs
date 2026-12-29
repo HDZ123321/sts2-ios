@@ -220,8 +220,23 @@ public class NTargetingArrow : Node2D
 		{
 			if (_followMouse)
 			{
-				UpdateDrawingTo(GetViewport().GetMousePosition());
-				UpdateArrowPosition(_toPosition);
+				if (_touchLockedTargetPos.HasValue)
+				{
+					Vector2 lockedPos = _touchLockedTargetPos.Value;
+					if (!_currentArrowPos.HasValue)
+					{
+						_currentArrowPos = GetViewport().GetMousePosition();
+					}
+					_currentArrowPos = _currentArrowPos.Value.Lerp(lockedPos, Mathf.Clamp((float)delta * 18f, 0f, 1f));
+					UpdateDrawingTo(lockedPos);
+					UpdateArrowPosition(_currentArrowPos.Value);
+				}
+				else
+				{
+					_currentArrowPos = null;
+					UpdateDrawingTo(GetViewport().GetMousePosition());
+					UpdateArrowPosition(_toPosition);
+				}
 			}
 			else if (_currentArrowPos.HasValue)
 			{
@@ -229,6 +244,13 @@ public class NTargetingArrow : Node2D
 				UpdateArrowPosition(_currentArrowPos.Value);
 			}
 		}
+	}
+
+	private Vector2? _touchLockedTargetPos;
+
+	public void SetTouchMagneticLock(Vector2? lockedTargetPos)
+	{
+		_touchLockedTargetPos = lockedTargetPos;
 	}
 
 	private void UpdateArrowPosition(Vector2 targetPos)
@@ -331,6 +353,7 @@ public class NTargetingArrow : Node2D
 		}
 		_fromControl = null;
 		_currentArrowPos = null;
+		_touchLockedTargetPos = null;
 		base.Visible = false;
 		SetHighlightingOff();
 	}

@@ -192,6 +192,8 @@ public class NBackButton : NButton
 
 	protected override string ControllerIconHotkey => MegaInput.cancel;
 
+	protected override float MaxTouchTargetGrowthRatio => 1f;
+
 	public override void _Ready()
 	{
 		ConnectSignals();
@@ -216,7 +218,7 @@ public class NBackButton : NButton
 		Vector2 anchor = ((game != null) ? new Vector2(game.SafeAreaRect.Position.X, game.SafeAreaEnd.Y) : new Vector2(0f, GetWindow().ContentScaleSize.Y));
 		_showPos = anchor - _posOffset;
 		_hidePos = _showPos + _hideOffset;
-		base.Position = (_isEnabled ? _showPos : _hidePos);
+		base.GlobalPosition = (_isEnabled ? _showPos : _hidePos);
 	}
 
 	public void MoveToHidePosition()

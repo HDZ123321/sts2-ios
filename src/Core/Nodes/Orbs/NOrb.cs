@@ -50,6 +50,11 @@ public class NOrb : NClickableControl
 		/// Cached name for the 'OnUnfocus' method.
 		/// </summary>
 		public new static readonly StringName OnUnfocus = "OnUnfocus";
+
+		/// <summary>
+		/// Cached name for the '_HasPoint' method.
+		/// </summary>
+		public new static readonly StringName _HasPoint = "_HasPoint";
 	}
 
 	/// <summary>
@@ -266,10 +271,23 @@ public class NOrb : NClickableControl
 		}
 	}
 
+	public override bool _HasPoint(Vector2 point)
+	{
+		if (MobileDevice.IsTouchOnly)
+		{
+			return new Rect2(-38f, -38f, 76f, 76f).HasPoint(point);
+		}
+		return base._HasPoint(point);
+	}
+
 	protected override void OnFocus()
 	{
 		if (Model != null || _isLocal)
 		{
+			if (MobileDevice.IsTouchOnly)
+			{
+				KeepTouchFocusOnRelease = true;
+			}
 			IEnumerable<IHoverTip> enumerable;
 			if (Model != null)
 			{
@@ -293,6 +311,7 @@ public class NOrb : NClickableControl
 
 	protected override void OnUnfocus()
 	{
+		KeepTouchFocusOnRelease = false;
 		_labelContainer.Visible = _isLocal;
 		if (Model != null)
 		{
@@ -322,6 +341,10 @@ public class NOrb : NClickableControl
 		}, null));
 		list.Add(new MethodInfo(MethodName.OnFocus, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
 		list.Add(new MethodInfo(MethodName.OnUnfocus, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
+		list.Add(new MethodInfo(MethodName._HasPoint, new PropertyInfo(Variant.Type.Bool, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, new List<PropertyInfo>
+		{
+			new PropertyInfo(Variant.Type.Vector2, "point", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false)
+		}, null));
 		return list;
 	}
 
@@ -356,6 +379,11 @@ public class NOrb : NClickableControl
 		{
 			OnUnfocus();
 			ret = default(godot_variant);
+			return true;
+		}
+		if (method == MethodName._HasPoint && args.Count == 1)
+		{
+			ret = VariantUtils.CreateFrom<bool>(_HasPoint(VariantUtils.ConvertTo<Vector2>(in args[0])));
 			return true;
 		}
 		return base.InvokeGodotClassMethod(in method, args, out ret);
@@ -394,6 +422,10 @@ public class NOrb : NClickableControl
 			return true;
 		}
 		if (method == MethodName.OnUnfocus)
+		{
+			return true;
+		}
+		if (method == MethodName._HasPoint)
 		{
 			return true;
 		}

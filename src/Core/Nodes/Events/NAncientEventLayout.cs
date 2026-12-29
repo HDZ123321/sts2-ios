@@ -388,7 +388,24 @@ public class NAncientEventLayout : NEventLayout
 			NAncientDialogueLine nAncientDialogueLine = NAncientDialogueLine.Create(line, _ancientEvent, _ancientEvent.Owner.Character);
 			nAncientDialogueLine.Connect(NClickableControl.SignalName.Focused, Callable.From<NClickableControl>(OnDialogueLineFocused));
 			nAncientDialogueLine.Connect(NClickableControl.SignalName.Unfocused, Callable.From<NClickableControl>(OnDialogueLineUnfocused));
+			nAncientDialogueLine.Connect(NClickableControl.SignalName.Released, Callable.From<NClickableControl>(OnDialogueLineReleased));
 			_dialogueContainer.AddChildSafely(nAncientDialogueLine);
+		}
+	}
+
+	private void OnDialogueLineReleased(NClickableControl dialogueLine)
+	{
+		if (!MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly || _dialogueContainer.GetChild<NAncientDialogueLine>(_currentDialogueLine) == dialogueLine)
+		{
+			return;
+		}
+		if (dialogueLine.KeepTouchFocusOnRelease)
+		{
+			dialogueLine.ForceClearTouchFocus();
+		}
+		else
+		{
+			dialogueLine.KeepTouchFocusOnRelease = true;
 		}
 	}
 

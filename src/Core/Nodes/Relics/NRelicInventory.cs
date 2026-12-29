@@ -187,6 +187,12 @@ public class NRelicInventory : FlowContainer
 
 	private bool _safeAreaConnected;
 
+	private int _mobileRowOffset;
+
+	private bool _mobileRelicSwipeActive;
+
+	private Vector2 _mobileRelicSwipeStart;
+
 	public override void _Ready()
 	{
 		_originalPos = base.Position;
@@ -247,12 +253,45 @@ public class NRelicInventory : FlowContainer
 		{
 			return;
 		}
-		float safeX = Mathf.Max(_originalPos.X, safe.Position.X + 16f);
-		base.Position = new Vector2(safeX, base.Position.Y);
-		if (_originalWidth > 0f)
+		Vector2 defaultPos = GetDefaultPosition();
+		base.Position = defaultPos;
+		float maxAllowedWidth = Mathf.Max(272f, safe.End.X - defaultPos.X - 84f);
+		base.Size = new Vector2(maxAllowedWidth, base.Size.Y);
+		RefreshMobileRelicRowWindow();
+	}
+
+	private void RefreshMobileRelicRowWindow()
+	{
+		if (!MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile || _relicNodes.Count == 0)
 		{
-			float maxAllowedWidth = Mathf.Max(240f, safe.End.X - safeX - 16f);
-			base.Size = new Vector2(Mathf.Min(_originalWidth, maxAllowedWidth), base.Size.Y);
+			return;
+		}
+		float availW = Mathf.Max(272f, base.Size.X);
+		int perRow = Mathf.Max(4, (int)(availW / 68f));
+		int maxVisibleRows = 2;
+		int totalRows = (_relicNodes.Count + perRow - 1) / perRow;
+		if (totalRows <= maxVisibleRows)
+		{
+			_mobileRowOffset = 0;
+			for (int i = 0; i < _relicNodes.Count; i++)
+			{
+				if (!_relicNodes[i].Visible)
+				{
+					_relicNodes[i].Visible = true;
+				}
+			}
+			return;
+		}
+		_mobileRowOffset = Mathf.Clamp(_mobileRowOffset, 0, totalRows - maxVisibleRows);
+		int startIdx = _mobileRowOffset * perRow;
+		int endIdx = Mathf.Min(_relicNodes.Count, startIdx + maxVisibleRows * perRow);
+		for (int j = 0; j < _relicNodes.Count; j++)
+		{
+			bool shouldShow = j >= startIdx && j < endIdx;
+			if (_relicNodes[j].Visible != shouldShow)
+			{
+				_relicNodes[j].Visible = shouldShow;
+			}
 		}
 	}
 
@@ -289,6 +328,10 @@ public class NRelicInventory : FlowContainer
 	public Vector2 GetBottomOfInventory()
 	{
 		int lineCount = GetLineCount();
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile && lineCount > 2)
+		{
+			lineCount = 2;
+		}
 		if (lineCount == 0 || GetChildCount() == 0)
 		{
 			return GetDefaultPosition();
@@ -333,6 +376,7 @@ public class NRelicInventory : FlowContainer
 			OnRelicUnfocused();
 		}));
 		EmitSignal(SignalName.RelicsChanged);
+		RefreshMobileRelicRowWindow();
 	}
 
 	private void Remove(RelicModel relic)
@@ -343,6 +387,7 @@ public class NRelicInventory : FlowContainer
 			_relicNodes.Remove(nRelicInventoryHolder);
 			this.RemoveChildSafely(nRelicInventoryHolder);
 			EmitSignalRelicsChanged();
+			RefreshMobileRelicRowWindow();
 			UpdateNavigationAfterOneFrame();
 		}
 	}
@@ -430,7 +475,8 @@ public class NRelicInventory : FlowContainer
 	{
 		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile && NGame.Instance != null && NGame.Instance.SafeAreaRect.Size.X > 0f)
 		{
-			return new Vector2(Mathf.Max(_originalPos.X, NGame.Instance.SafeAreaRect.Position.X + 16f), _originalPos.Y);
+			Rect2 safe = NGame.Instance.SafeAreaRect;
+			return new Vector2(Mathf.Max(_originalPos.X, safe.Position.X + 16f), _originalPos.Y + Mathf.Max(0f, safe.Position.Y));
 		}
 		return _originalPos;
 	}
@@ -441,6 +487,37 @@ public class NRelicInventory : FlowContainer
 	/// <param name="inputEvent"></param>
 	public override void _Input(InputEvent inputEvent)
 	{
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly && IsVisibleInTree() && _relicNodes.Count > 16)
+		{
+			if (inputEvent is InputEventScreenTouch touch)
+			{
+				if (touch.Pressed && GetGlobalRect().Grow(8f).HasPoint(touch.Position))
+				{
+					_mobileRelicSwipeActive = true;
+					_mobileRelicSwipeStart = touch.Position;
+				}
+				else if (!touch.Pressed)
+				{
+					_mobileRelicSwipeActive = false;
+				}
+			}
+			else if (_mobileRelicSwipeActive && inputEvent is InputEventScreenDrag drag)
+			{
+				float dy = drag.Position.Y - _mobileRelicSwipeStart.Y;
+				if (Mathf.Abs(dy) >= 28f)
+				{
+					int prevOffset = _mobileRowOffset;
+					_mobileRowOffset += ((dy < 0f) ? 1 : (-1));
+					_mobileRelicSwipeStart = drag.Position;
+					MegaCrit.Sts2.Core.Touch.TouchInputAdapter.SuppressCurrentLeftRelease();
+					RefreshMobileRelicRowWindow();
+					if (_mobileRowOffset != prevOffset)
+					{
+						MegaCrit.Sts2.Core.Helpers.MobileHaptics.Selection();
+					}
+				}
+			}
+		}
 		if (inputEvent.IsActionReleased(DebugHotkey.hideTopBar))
 		{
 			DebugHideTopBar();

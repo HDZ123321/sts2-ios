@@ -459,6 +459,11 @@ public class NMainMenu : Control, IScreenContext
 		_quitButton = GetNode<NMainMenuTextButton>("MainMenuTextButtons/QuitButton");
 		_quitButton.Connect(NClickableControl.SignalName.Released, Callable.From<NButton>(Quit));
 		_quitButton.SetLocalization("QUIT");
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile)
+		{
+			_quitButton.Visible = false;
+			_quitButton.Disable();
+		}
 		_buttonReticleLeft = GetNode<Control>("%ButtonReticleLeft");
 		_buttonReticleRight = GetNode<Control>("%ButtonReticleRight");
 		ConnectMainMenuTextButtonFocusLogic();
@@ -623,6 +628,11 @@ public class NMainMenu : Control, IScreenContext
 		}
 		UpdateTimelineButtonBehavior();
 		_compendiumButton.Visible = SaveManager.Instance.IsCompendiumAvailable();
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile)
+		{
+			_quitButton.Visible = false;
+			_quitButton.Disable();
+		}
 		ActiveScreenContext.Instance.Update();
 	}
 

@@ -187,6 +187,18 @@ public class NSearchBar : Control
 		_textArea.Connect(LineEdit.SignalName.TextChanged, Callable.From<string>(TextUpdated));
 		_textArea.Connect(LineEdit.SignalName.TextSubmitted, Callable.From<string>(TextSubmitted));
 		_textArea.SetPlaceholder(new LocString("card_library", "SEARCH_PLACEHOLDER").GetRawText());
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile)
+		{
+			_textArea.Connect(Control.SignalName.FocusEntered, Callable.From(delegate
+			{
+				NGame.Instance?.ScheduleMobileKeyboardAvoidance(_textArea);
+			}));
+			_textArea.Connect(Control.SignalName.FocusExited, Callable.From(delegate
+			{
+				DisplayServer.VirtualKeyboardHide();
+				NGame.Instance?.ResetMobileKeyboardAvoidance();
+			}));
+		}
 		_clearButton = GetNode<NButton>("ClearButton");
 		_clearButton.Connect(NClickableControl.SignalName.Released, Callable.From((Action<NButton>)ClearText));
 	}
@@ -199,6 +211,13 @@ public class NSearchBar : Control
 	private void TextSubmitted(string _)
 	{
 		EmitSignal(SignalName.QuerySubmitted, _textArea.Text);
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile)
+		{
+			_textArea.Unedit();
+			_textArea.ReleaseFocus();
+			DisplayServer.VirtualKeyboardHide();
+			NGame.Instance?.ResetMobileKeyboardAvoidance();
+		}
 	}
 
 	private void ClearText(NButton _)
@@ -208,11 +227,21 @@ public class NSearchBar : Control
 
 	public void ClearText()
 	{
-		_textArea.TryGrabFocus();
+		if (!MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly)
+		{
+			_textArea.TryGrabFocus();
+		}
 		if (!string.IsNullOrWhiteSpace(_textArea.Text))
 		{
 			_textArea.Text = "";
 			EmitSignal(SignalName.QueryChanged, _textArea.Text);
+		}
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly && _textArea.HasFocus())
+		{
+			_textArea.Unedit();
+			_textArea.ReleaseFocus();
+			DisplayServer.VirtualKeyboardHide();
+			NGame.Instance?.ResetMobileKeyboardAvoidance();
 		}
 	}
 

@@ -1,6 +1,8 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
+#import <dlfcn.h>
 
 // Runs before main(), which is why the island poller is already scheduling by the time Godot
 // boots. The call itself only enqueues work on a background queue, so the early callback does not
@@ -53,6 +55,58 @@ static void sts2_apply_edge_gesture_deferral_on_main(void) {
 	}
 }
 
+static NSString *sts2_lookup_nsstring_symbol(const char *sym, NSString *fallback) {
+	void *ptr = dlsym(RTLD_DEFAULT, sym);
+	if (ptr) {
+		NSString *val = (__bridge NSString *)(*(void **)ptr);
+		if ([val isKindOfClass:[NSString class]]) {
+			return val;
+		}
+	}
+	return fallback;
+}
+
+// Configures iOS keep-awake (preventing 30s screen auto-dim/auto-lock during turn pondering) and
+// switches AVAudioSession from FMOD's PlayAndRecord default to Ambient so the game respects the
+// hardware Silent Switch, mixes cleanly with background Apple Music/Podcasts, keeps Bluetooth
+// headphones on high-quality A2DP instead of HFP call audio, and recovers from call/Siri/route
+// interruptions without needing explicit AVFAudio linker flags.
+static void sts2_configure_audio_session_and_keep_awake_on_main(BOOL reactivateAudio) {
+	UIApplication.sharedApplication.idleTimerDisabled = YES;
+
+	Class audioCls = objc_getClass("AVAudioSession");
+	if (!audioCls) {
+		return;
+	}
+	SEL sharedSel = sel_registerName("sharedInstance");
+	if (![(id)audioCls respondsToSelector:sharedSel]) {
+		return;
+	}
+	id session = ((id (*)(id, SEL))objc_msgSend)((id)audioCls, sharedSel);
+	if (!session) {
+		return;
+	}
+
+	NSString *ambientCat = sts2_lookup_nsstring_symbol("AVAudioSessionCategoryAmbient", @"AVAudioSessionCategoryAmbient");
+	SEL catGetter = sel_registerName("category");
+	SEL setCatSel = sel_registerName("setCategory:error:");
+	if ([session respondsToSelector:catGetter] && [session respondsToSelector:setCatSel]) {
+		NSString *currentCat = ((id (*)(id, SEL))objc_msgSend)(session, catGetter);
+		if (![currentCat isEqualToString:ambientCat]) {
+			NSError *catErr = nil;
+			((BOOL (*)(id, SEL, id, NSError **))objc_msgSend)(session, setCatSel, ambientCat, &catErr);
+		}
+	}
+
+	if (reactivateAudio) {
+		SEL setActiveSel = sel_registerName("setActive:error:");
+		if ([session respondsToSelector:setActiveSel]) {
+			NSError *actErr = nil;
+			((BOOL (*)(id, SEL, BOOL, NSError **))objc_msgSend)(session, setActiveSel, YES, &actErr);
+		}
+	}
+}
+
 static void sts2_install_ios_experience_hooks(void) {
 	static dispatch_once_t onceToken;
 	dispatch_once(&onceToken, ^{
@@ -62,9 +116,52 @@ static void sts2_install_ios_experience_hooks(void) {
 		                     queue:[NSOperationQueue mainQueue]
 		                usingBlock:^(__unused NSNotification *note) {
 			sts2_apply_edge_gesture_deferral_on_main();
+			sts2_configure_audio_session_and_keep_awake_on_main(YES);
+			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+				sts2_configure_audio_session_and_keep_awake_on_main(NO);
+			});
 		}];
+
+		NSString *interruptionNotif = sts2_lookup_nsstring_symbol(
+			"AVAudioSessionInterruptionNotification",
+			@"AVAudioSessionInterruptionNotification"
+		);
+		NSString *interruptionTypeKey = sts2_lookup_nsstring_symbol(
+			"AVAudioSessionInterruptionTypeKey",
+			@"AVAudioSessionInterruptionTypeKey"
+		);
+		[center addObserverForName:interruptionNotif
+		                    object:nil
+		                     queue:[NSOperationQueue mainQueue]
+		                usingBlock:^(NSNotification *note) {
+			NSNumber *typeNum = note.userInfo[interruptionTypeKey];
+			// AVAudioSessionInterruptionTypeEnded == 0
+			if (typeNum && [typeNum unsignedIntegerValue] == 0) {
+				dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.08 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+					sts2_configure_audio_session_and_keep_awake_on_main(YES);
+				});
+			}
+		}];
+
+		NSString *routeChangeNotif = sts2_lookup_nsstring_symbol(
+			"AVAudioSessionRouteChangeNotification",
+			@"AVAudioSessionRouteChangeNotification"
+		);
+		[center addObserverForName:routeChangeNotif
+		                    object:nil
+		                     queue:[NSOperationQueue mainQueue]
+		                usingBlock:^(__unused NSNotification *note) {
+			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.08 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+				sts2_configure_audio_session_and_keep_awake_on_main(YES);
+			});
+		}];
+
 		dispatch_async(dispatch_get_main_queue(), ^{
 			sts2_apply_edge_gesture_deferral_on_main();
+			sts2_configure_audio_session_and_keep_awake_on_main(NO);
+		});
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+			sts2_configure_audio_session_and_keep_awake_on_main(NO);
 		});
 	});
 }

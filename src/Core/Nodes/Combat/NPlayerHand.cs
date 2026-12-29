@@ -1311,6 +1311,12 @@ public class NPlayerHand : Control
 			else if (_backstopPressed)
 			{
 				_backstopPressed = false;
+				if (MobileDevice.IsTouchOnly && _touchPreviewedHolder != null)
+				{
+					ClearTouchPreviewHolder();
+					GetViewport()?.SetInputAsHandled();
+					return;
+				}
 				if (CancelCardSelection())
 				{
 					GetViewport()?.SetInputAsHandled();
@@ -1542,6 +1548,8 @@ public class NPlayerHand : Control
 		}
 	}
 
+	private bool _touchWasAlreadyPreviewedOnPress;
+
 	public override void _Input(InputEvent inputEvent)
 	{
 		if (!MobileDevice.IsTouchOnly || !IsVisibleInTree() || CombatManager.Instance.IsOverOrEnding)
@@ -1577,13 +1585,15 @@ public class NPlayerHand : Control
 				NHandCardHolder? hitHolder = FindTouchHandHolderAt(touch.Position, scrubBand: false);
 				if (hitHolder != null)
 				{
+					_touchWasAlreadyPreviewedOnPress = (_touchPreviewedHolder == hitHolder);
 					_touchScrubActive = true;
 					_touchScrubFingerIndex = touch.Index;
 					_touchScrubStartPos = touch.Position;
-					SetTouchPreviewHolder(hitHolder, playHaptic: _touchPreviewedHolder != hitHolder);
+					SetTouchPreviewHolder(hitHolder, playHaptic: !_touchWasAlreadyPreviewedOnPress);
 				}
 				else if (_touchPreviewedHolder != null)
 				{
+					_touchWasAlreadyPreviewedOnPress = false;
 					ClearTouchPreviewHolder();
 				}
 			}
@@ -1595,8 +1605,9 @@ public class NPlayerHand : Control
 				{
 					float upwardDelta = _touchScrubStartPos.Y - touch.Position.Y;
 					NHandCardHolder? releaseHit = FindTouchHandHolderAt(touch.Position, scrubBand: false);
-					if (releaseHit == _touchPreviewedHolder || upwardDelta >= _touchDragUpPlayThreshold)
+					if ((_touchWasAlreadyPreviewedOnPress && releaseHit == _touchPreviewedHolder) || upwardDelta >= _touchDragUpPlayThreshold)
 					{
+						_touchWasAlreadyPreviewedOnPress = false;
 						NHandCardHolder selected = _touchPreviewedHolder;
 						ClearTouchPreviewHolder();
 						MobileHaptics.Light();
@@ -1631,6 +1642,7 @@ public class NPlayerHand : Control
 			NHandCardHolder? scrubbed = FindTouchHandHolderAt(drag.Position, scrubBand: true);
 			if (scrubbed != null && scrubbed != _touchPreviewedHolder)
 			{
+				_touchWasAlreadyPreviewedOnPress = false;
 				SetTouchPreviewHolder(scrubbed, playHaptic: true);
 			}
 		}

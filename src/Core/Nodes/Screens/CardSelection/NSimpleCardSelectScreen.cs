@@ -235,26 +235,55 @@ public sealed class NSimpleCardSelectScreen : NCardGridSelectionScreen
 		}
 	}
 
+	private bool NeedsManualConfirm => _prefs.RequireManualConfirmation || MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly;
+
 	protected override void OnCardClicked(CardModel card)
 	{
 		if (_selectedCards.Contains(card))
 		{
 			_grid.UnhighlightCard(card);
 			_selectedCards.Remove(card);
+			if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly)
+			{
+				_grid.GetCardHolder(card)?.Hitbox?.ForceClearTouchFocus();
+			}
 		}
 		else
 		{
+			if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly && _prefs.MaxSelect == 1 && _selectedCards.Count == 1)
+			{
+				CardModel prev = _selectedCards.First();
+				_grid.UnhighlightCard(prev);
+				_grid.GetCardHolder(prev)?.Hitbox?.ForceClearTouchFocus();
+				_selectedCards.Clear();
+			}
 			if (_selectedCards.Count < _prefs.MaxSelect)
 			{
 				_grid.HighlightCard(card);
 				_selectedCards.Add(card);
+				if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly)
+				{
+					foreach (NGridCardHolder item in _grid.CurrentlyDisplayedCardHolders)
+					{
+						if (item.CardModel != card && item.Hitbox != null && item.Hitbox.KeepTouchFocusOnRelease)
+						{
+							item.Hitbox.ForceClearTouchFocus();
+						}
+					}
+					NCardHolder? holder = _grid.GetCardHolder(card);
+					if (holder?.Hitbox != null)
+					{
+						holder.Hitbox.KeepTouchFocusOnRelease = true;
+					}
+					MegaCrit.Sts2.Core.Helpers.MobileHaptics.Selection();
+				}
 			}
-			if (!_prefs.RequireManualConfirmation)
+			if (!NeedsManualConfirm)
 			{
 				CheckIfSelectionComplete();
 			}
 		}
-		if (_selectedCards.Count >= _prefs.MinSelect && _prefs.RequireManualConfirmation)
+		if (_selectedCards.Count >= _prefs.MinSelect && NeedsManualConfirm)
 		{
 			_confirmButton.Enable();
 		}

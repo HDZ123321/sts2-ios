@@ -67,11 +67,16 @@ public class NTopBarPortraitTip : NClickableControl
 
 	protected override void OnFocus()
 	{
-		NHoverTipSet.CreateAndShow(this, _hoverTip)?.SetGlobalPosition(base.GlobalPosition + new Vector2(0f, base.Size.Y + 20f));
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly)
+		{
+			KeepTouchFocusOnRelease = true;
+		}
+		NHoverTipSet.CreateAndShow(this, _hoverTip)?.SetAlignmentBelow(base.GlobalPosition + new Vector2(0f, base.Size.Y + 20f));
 	}
 
 	protected override void OnUnfocus()
 	{
+		KeepTouchFocusOnRelease = false;
 		NHoverTipSet.Remove(this);
 	}
 

@@ -215,6 +215,23 @@ public class NInputSettingsPanel : NSettingsPanel
 			nInputSettingsEntry.Connect(NClickableControl.SignalName.Released, Callable.From<NInputSettingsEntry>(SetAsListeningEntry));
 			base.Content.AddChildSafely(nInputSettingsEntry);
 		}
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile)
+		{
+			if (MegaCrit.Sts2.Core.Saves.SaveManager.Instance.PrefsSave.KeyboardMode)
+			{
+				MegaCrit.Sts2.Core.Saves.SaveManager.Instance.PrefsSave.KeyboardMode = false;
+			}
+			_steamInputPrompt.Visible = false;
+			_kbModeHeader.Visible = false;
+			_kbModeTickbox.Visible = false;
+			_kbModeTickbox.Disable();
+			if (_kbModeTickbox.GetParent() is Control kbRow && kbRow != base.Content)
+			{
+				kbRow.Visible = false;
+			}
+			_keyboardHeader.Visible = false;
+			_mkbHeader.Visible = false;
+		}
 		UpdateNavigation();
 	}
 

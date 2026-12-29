@@ -70,6 +70,11 @@ public class NHotkeyIcon : Control
 		_controllerIcon = GetNode<TextureRect>("%ControllerIcon");
 		_keyboardIcon = GetNode<Control>("%KeyboardIcon");
 		_keyboardHotkeyLabel = _keyboardIcon.GetNode<MegaLabel>("%KeyboardLabel");
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile)
+		{
+			_controllerIcon.Visible = false;
+			_keyboardIcon.Visible = false;
+		}
 	}
 
 	public void UpdateInput(string input)
@@ -95,7 +100,7 @@ public class NHotkeyIcon : Control
 				break;
 			}
 			_controllerIcon.Visible = instance.InputType == InputType.Controller;
-			_keyboardIcon.Visible = instance.InputType == InputType.KeyboardOnlyMode;
+			_keyboardIcon.Visible = !MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile && instance.InputType == InputType.KeyboardOnlyMode;
 		}
 	}
 

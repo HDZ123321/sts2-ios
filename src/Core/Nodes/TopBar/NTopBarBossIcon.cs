@@ -275,11 +275,16 @@ public class NTopBarBossIcon : NClickableControl
 
 	protected override void OnFocus()
 	{
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly)
+		{
+			KeepTouchFocusOnRelease = true;
+		}
 		NHoverTipSet.CreateAndShow(this, _hoverTips)?.SetAlignmentBelow(_bossIcon.GlobalPosition + new Vector2(0f, base.Size.Y + 20f));
 	}
 
 	protected override void OnUnfocus()
 	{
+		KeepTouchFocusOnRelease = false;
 		NHoverTipSet.Remove(this);
 	}
 

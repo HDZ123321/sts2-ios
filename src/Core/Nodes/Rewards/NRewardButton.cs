@@ -279,8 +279,27 @@ public class NRewardButton : NButton
 		}
 	}
 
+	private static NRewardButton? _activeTouchPreviewButton;
+
 	protected override void OnRelease()
 	{
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly && Reward != null && System.Linq.Enumerable.Any(Reward.HoverTips))
+		{
+			if (_activeTouchPreviewButton != this || !KeepTouchFocusOnRelease)
+			{
+				if (_activeTouchPreviewButton != null && _activeTouchPreviewButton != this && GodotObject.IsInstanceValid(_activeTouchPreviewButton))
+				{
+					_activeTouchPreviewButton.ForceClearTouchFocus();
+				}
+				_activeTouchPreviewButton = this;
+				KeepTouchFocusOnRelease = true;
+				MegaCrit.Sts2.Core.Helpers.MobileHaptics.Selection();
+				return;
+			}
+			_activeTouchPreviewButton = null;
+			KeepTouchFocusOnRelease = false;
+			MegaCrit.Sts2.Core.Helpers.MobileHaptics.Light();
+		}
 		base.OnRelease();
 		OnUnfocus();
 		TaskHelper.RunSafely(GetReward());
@@ -293,7 +312,10 @@ public class NRewardButton : NButton
 		_currentTween = CreateTween().SetParallel();
 		_currentTween.TweenMethod(Callable.From<float>(UpdateShaderParam), _hsvHover, _hsvDown, 0.5).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Expo);
 		_currentTween.TweenProperty(_label, "modulate:a", 1f, 0.5).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Expo);
-		NHoverTipSet.Remove(this);
+		if (!MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly)
+		{
+			NHoverTipSet.Remove(this);
+		}
 	}
 
 	protected override void OnFocus()
@@ -311,6 +333,11 @@ public class NRewardButton : NButton
 
 	protected override void OnUnfocus()
 	{
+		KeepTouchFocusOnRelease = false;
+		if (_activeTouchPreviewButton == this)
+		{
+			_activeTouchPreviewButton = null;
+		}
 		base.OnUnfocus();
 		_label.Set(_defaultColor, StsColors.cream);
 		_label.Set(_fontOutlineColor, StsColors.rewardLabelOutline);

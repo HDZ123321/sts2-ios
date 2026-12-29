@@ -147,6 +147,40 @@ public class NPreviewCardHolder : NCardHolder
 	public override void _Ready()
 	{
 		ConnectSignals();
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly)
+		{
+			if (_showHoverTips)
+			{
+				if (base.Hitbox != null)
+				{
+					base.Hitbox.KeepTouchFocusOnRelease = true;
+				}
+				Callable.From(AutoShowSingleTouchPreviewTips).CallDeferred();
+			}
+			Connect(NCardHolder.SignalName.AltPressed, Callable.From<NCardHolder>(OnTouchAltInspect));
+		}
+	}
+
+	private void AutoShowSingleTouchPreviewTips()
+	{
+		if (!GodotObject.IsInstanceValid(this) || !IsVisibleInTree() || !_showHoverTips || base.CardNode?.Model == null)
+		{
+			return;
+		}
+		Node? parent = GetParent();
+		if (parent == null || parent.GetChildCount() <= 2)
+		{
+			CreateHoverTips();
+		}
+	}
+
+	private void OnTouchAltInspect(NCardHolder _)
+	{
+		if (base.CardNode?.Model != null)
+		{
+			List<MegaCrit.Sts2.Core.Models.CardModel> single = new List<MegaCrit.Sts2.Core.Models.CardModel>(1) { base.CardNode.Model };
+			NGame.Instance.GetInspectCardScreen().Open(single, 0, base.CardNode.Model.IsUpgraded);
+		}
 	}
 
 	private void Initialize(NCard card, bool showHoverTips, bool scaleOnHover)

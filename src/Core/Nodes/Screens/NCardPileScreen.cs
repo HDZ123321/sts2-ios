@@ -177,6 +177,14 @@ public class NCardPileScreen : Control, ICapstoneScreen, IScreenContext
 		_backButton.Connect(NClickableControl.SignalName.Released, Callable.From<NButton>(OnReturnButtonPressed));
 		_backButton.Enable();
 		_grid = GetNode<NCardGrid>("CardGrid");
+		_grid.Connect(NCardGrid.SignalName.HolderPressed, Callable.From(delegate(MegaCrit.Sts2.Core.Nodes.Cards.Holders.NCardHolder h)
+		{
+			ShowCardDetail(h.CardModel);
+		}));
+		_grid.Connect(NCardGrid.SignalName.HolderAltPressed, Callable.From(delegate(MegaCrit.Sts2.Core.Nodes.Cards.Holders.NCardHolder h)
+		{
+			ShowCardDetail(h.CardModel);
+		}));
 		OnPileContentsChanged();
 		_grid.InsetForTopBar();
 		_background = GetNode<ColorRect>("Background");
@@ -238,6 +246,19 @@ public class NCardPileScreen : Control, ICapstoneScreen, IScreenContext
 		int index = 0;
 		span[index] = SortingOrders.Ascending;
 		grid.SetCards(cardsToDisplay, type, list);
+	}
+
+	private void ShowCardDetail(CardModel? card)
+	{
+		if (card != null && !NControllerManager.Instance.IsUsingDirectionalNavigation)
+		{
+			List<CardModel> cards = _grid.SortedCards.ToList();
+			int idx = cards.IndexOf(card);
+			if (idx >= 0)
+			{
+				NGame.Instance.GetInspectCardScreen().Open(cards, idx, _grid.IsShowingUpgrades);
+			}
+		}
 	}
 
 	private void OnReturnButtonPressed(NButton _)

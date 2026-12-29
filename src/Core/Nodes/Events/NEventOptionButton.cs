@@ -363,11 +363,30 @@ public class NEventOptionButton : NButton
 		base.MouseFilter = MouseFilterEnum.Stop;
 	}
 
+	private static NEventOptionButton? _activeTouchPreviewButton;
+
 	protected override void OnRelease()
 	{
 		if (Option.IsLocked)
 		{
 			return;
+		}
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly && !Option.IsProceed && (System.Linq.Enumerable.Any(Option.HoverTips) || WillKillPlayer()))
+		{
+			if (_activeTouchPreviewButton != this || !KeepTouchFocusOnRelease)
+			{
+				if (_activeTouchPreviewButton != null && _activeTouchPreviewButton != this && GodotObject.IsInstanceValid(_activeTouchPreviewButton))
+				{
+					_activeTouchPreviewButton.ForceClearTouchFocus();
+				}
+				_activeTouchPreviewButton = this;
+				KeepTouchFocusOnRelease = true;
+				MegaCrit.Sts2.Core.Helpers.MobileHaptics.Selection();
+				return;
+			}
+			_activeTouchPreviewButton = null;
+			KeepTouchFocusOnRelease = false;
+			MegaCrit.Sts2.Core.Helpers.MobileHaptics.Light();
 		}
 		if (WillKillPlayer())
 		{
@@ -450,6 +469,11 @@ public class NEventOptionButton : NButton
 
 	protected override void OnUnfocus()
 	{
+		KeepTouchFocusOnRelease = false;
+		if (_activeTouchPreviewButton == this)
+		{
+			_activeTouchPreviewButton = null;
+		}
 		if (!Option.IsLocked)
 		{
 			base.OnUnfocus();

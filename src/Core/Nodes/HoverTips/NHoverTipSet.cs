@@ -612,9 +612,17 @@ public class NHoverTipSet : Control
 		{
 			Control owner = owners[i];
 			Remove(owner);
-			if (owner is MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl { KeepTouchFocusOnRelease: true } clickable && GodotObject.IsInstanceValid(clickable))
+			if (!GodotObject.IsInstanceValid(owner))
+			{
+				continue;
+			}
+			if (owner is MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl { KeepTouchFocusOnRelease: true } clickable)
 			{
 				clickable.ForceClearTouchFocus();
+			}
+			else if (owner.GetParent() is MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl { KeepTouchFocusOnRelease: true } parentClickable && GodotObject.IsInstanceValid(parentClickable))
+			{
+				parentClickable.ForceClearTouchFocus();
 			}
 		}
 	}

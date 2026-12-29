@@ -271,6 +271,10 @@ public class NPotionHolder : NClickableControl
 			return;
 		}
 		_isFocused = true;
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly && (Potion == null || !_isUsable))
+		{
+			KeepTouchFocusOnRelease = true;
+		}
 		_hoverTween?.Kill();
 		_hoverTween = CreateTween().SetParallel();
 		if (Potion != null)
@@ -296,6 +300,7 @@ public class NPotionHolder : NClickableControl
 
 	protected override void OnUnfocus()
 	{
+		KeepTouchFocusOnRelease = false;
 		_isFocused = false;
 		NHoverTipSet.Remove(this);
 		_hoverTween?.Kill();

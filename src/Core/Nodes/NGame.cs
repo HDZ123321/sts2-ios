@@ -430,6 +430,12 @@ public class NGame : Control
 
 	private static int? _mainThreadId;
 
+	private Control? _keyboardShiftedHost;
+
+	private float _keyboardHostOriginalY;
+
+	private Tween? _keyboardShiftTween;
+
 	private static Window _window = null;
 
 	private CancellationTokenSource? _logoCancelToken;
@@ -1426,6 +1432,7 @@ public class NGame : Control
 		if (MobileDevice.IsTouchOnly && inputEvent is InputEventScreenTouch { Pressed: true } touch)
 		{
 			MegaCrit.Sts2.Core.Nodes.HoverTips.NHoverTipSet.DismissOrphanedTouchTips(touch.Position);
+			DismissVirtualKeyboardOnOutsideTap(touch.Position);
 		}
 		if (inputEvent.IsActionReleased(DebugHotkey.speedUp))
 		{
@@ -1471,6 +1478,119 @@ public class NGame : Control
 	{
 		Log.Info("Used FULLSCREEN shortcut");
 		NFullscreenTickbox.SetFullscreen(!SaveManager.Instance.SettingsSave.Fullscreen);
+	}
+
+	private void DismissVirtualKeyboardOnOutsideTap(Vector2 touchCanvasPos)
+	{
+		Control? focused = GetViewport()?.GuiGetFocusOwner();
+		if (!(focused is LineEdit) && !(focused is TextEdit))
+		{
+			return;
+		}
+		Rect2 hitZone = focused.GetGlobalRect().Grow(20f);
+		if (focused.GetParent() is Control parentControl && parentControl.Name.ToString().Contains("Search", StringComparison.OrdinalIgnoreCase))
+		{
+			hitZone = hitZone.Merge(parentControl.GetGlobalRect().Grow(16f));
+		}
+		if (hitZone.HasPoint(touchCanvasPos))
+		{
+			return;
+		}
+		if (focused is LineEdit lineEdit)
+		{
+			lineEdit.Unedit();
+		}
+		focused.ReleaseFocus();
+		DisplayServer.VirtualKeyboardHide();
+		ResetMobileKeyboardAvoidance();
+	}
+
+	public void ScheduleMobileKeyboardAvoidance(Control target)
+	{
+		if (!MobileDevice.IsMobile || target == null)
+		{
+			return;
+		}
+		GetTree().CreateTimer(0.18).Connect(SceneTreeTimer.SignalName.Timeout, Callable.From(delegate
+		{
+			ApplyMobileKeyboardAvoidance(target);
+		}));
+		GetTree().CreateTimer(0.36).Connect(SceneTreeTimer.SignalName.Timeout, Callable.From(delegate
+		{
+			ApplyMobileKeyboardAvoidance(target);
+		}));
+	}
+
+	private void ApplyMobileKeyboardAvoidance(Control target)
+	{
+		if (!GodotObject.IsInstanceValid(target) || !target.IsVisibleInTree() || !target.HasFocus())
+		{
+			return;
+		}
+		Rect2 visibleRect = GetViewport().GetVisibleRect();
+		if (visibleRect.Size.Y <= 0f)
+		{
+			return;
+		}
+		int kbHeightPx = DisplayServer.VirtualKeyboardGetHeight();
+		float screenH = Mathf.Max(1f, MobileDevice.ScreenSize.Y);
+		float kbCanvasH = ((kbHeightPx > 0) ? ((float)kbHeightPx * (visibleRect.Size.Y / screenH)) : (visibleRect.Size.Y * 0.48f));
+		float safeKeyboardTopY = visibleRect.Size.Y - kbCanvasH - 24f;
+		Control? host = FindKeyboardAvoidanceHost(target);
+		if (host == null)
+		{
+			return;
+		}
+		float currentShift = ((_keyboardShiftedHost == host) ? (host.Position.Y - _keyboardHostOriginalY) : 0f);
+		float unshiftedTargetBottom = target.GetGlobalRect().End.Y - currentShift;
+		if (unshiftedTargetBottom <= safeKeyboardTopY)
+		{
+			return;
+		}
+		if (_keyboardShiftedHost != null && _keyboardShiftedHost != host)
+		{
+			ResetMobileKeyboardAvoidance();
+		}
+		if (_keyboardShiftedHost != host)
+		{
+			_keyboardShiftedHost = host;
+			_keyboardHostOriginalY = host.Position.Y;
+		}
+		float neededShift = Mathf.Clamp(unshiftedTargetBottom - safeKeyboardTopY, 0f, visibleRect.Size.Y * 0.46f);
+		_keyboardShiftTween?.Kill();
+		_keyboardShiftTween = CreateTween();
+		_keyboardShiftTween.TweenProperty(host, "position:y", _keyboardHostOriginalY - neededShift, 0.16).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
+	}
+
+	public void ResetMobileKeyboardAvoidance()
+	{
+		_keyboardShiftTween?.Kill();
+		_keyboardShiftTween = null;
+		if (_keyboardShiftedHost != null && GodotObject.IsInstanceValid(_keyboardShiftedHost))
+		{
+			Control host = _keyboardShiftedHost;
+			float targetY = _keyboardHostOriginalY;
+			Tween resetTween = CreateTween();
+			resetTween.TweenProperty(host, "position:y", targetY, 0.14).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
+		}
+		_keyboardShiftedHost = null;
+	}
+
+	private Control? FindKeyboardAvoidanceHost(Control target)
+	{
+		Control? candidate = null;
+		for (Node? node = target.GetParent(); node != null && node != this && node != RootSceneContainer; node = node.GetParent())
+		{
+			if (node is CanvasLayer)
+			{
+				break;
+			}
+			if (node is Control ctrl)
+			{
+				candidate = ctrl;
+			}
+		}
+		return candidate;
 	}
 
 	private void DebugModifyTimescale(double offset)

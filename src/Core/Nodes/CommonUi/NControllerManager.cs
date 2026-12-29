@@ -412,6 +412,10 @@ public class NControllerManager : Node
 	/// </summary>
 	private void CheckForDirectionalKeyInput(InputEvent inputEvent)
 	{
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile)
+		{
+			return;
+		}
 		if (NGame.IsGameFocusedWindow() && inputEvent is InputEventKey inputEventKey && inputEventKey.IsPressed() && NInputManager.Instance.IsKbOnlyDirectionalKey(inputEventKey.Keycode))
 		{
 			if (SaveManager.Instance.PrefsSave.KeyboardMode)

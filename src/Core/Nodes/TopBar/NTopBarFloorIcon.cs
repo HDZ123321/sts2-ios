@@ -99,12 +99,17 @@ public class NTopBarFloorIcon : NClickableControl
 
 	protected override void OnFocus()
 	{
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly)
+		{
+			KeepTouchFocusOnRelease = true;
+		}
 		HoverTip hoverTip = new HoverTip(new LocString("static_hover_tips", "FLOOR.title"), new LocString("static_hover_tips", "FLOOR.description"));
-		NHoverTipSet.CreateAndShow(this, hoverTip)?.SetGlobalPosition(base.GlobalPosition + new Vector2(0f, base.Size.Y + 20f));
+		NHoverTipSet.CreateAndShow(this, hoverTip)?.SetAlignmentBelow(base.GlobalPosition + new Vector2(0f, base.Size.Y + 20f));
 	}
 
 	protected override void OnUnfocus()
 	{
+		KeepTouchFocusOnRelease = false;
 		NHoverTipSet.Remove(this);
 	}
 

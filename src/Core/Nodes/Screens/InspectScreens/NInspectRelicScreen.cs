@@ -322,11 +322,46 @@ public class NInspectRelicScreen : Control, IScreenContext
 		_rightButtonX = _rightButton.Position.X;
 	}
 
+	private bool _touchSwipeTracking;
+
+	private Vector2 _touchSwipeStart;
+
 	public override void _Input(InputEvent inputEvent)
 	{
 		if (!IsVisibleInTree() || NDevConsole.IsConsoleVisible)
 		{
 			return;
+		}
+		if (inputEvent is InputEventScreenTouch touch)
+		{
+			if (touch.Pressed)
+			{
+				_touchSwipeTracking = true;
+				_touchSwipeStart = touch.Position;
+			}
+			else
+			{
+				_touchSwipeTracking = false;
+			}
+		}
+		else if (_touchSwipeTracking && inputEvent is InputEventScreenDrag drag)
+		{
+			Vector2 delta = drag.Position - _touchSwipeStart;
+			if (Mathf.Abs(delta.X) >= 90f && Mathf.Abs(delta.X) > Mathf.Abs(delta.Y) * 1.35f)
+			{
+				_touchSwipeTracking = false;
+				MegaCrit.Sts2.Core.Touch.TouchInputAdapter.SuppressCurrentLeftRelease();
+				if (delta.X > 0f && _leftButton.Visible)
+				{
+					OnLeftButtonPressed(_leftButton);
+				}
+				else if (delta.X < 0f && _rightButton.Visible)
+				{
+					OnRightButtonPressed(_rightButton);
+				}
+				GetViewport()?.SetInputAsHandled();
+				return;
+			}
 		}
 		Control control = GetViewport().GuiGetFocusOwner();
 		if ((!(control is TextEdit) && !(control is LineEdit)) || 1 == 0)

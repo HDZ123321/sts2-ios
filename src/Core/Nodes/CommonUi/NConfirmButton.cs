@@ -221,8 +221,10 @@ public class NConfirmButton : NButton
 	{
 		_showPos = NGame.Instance.SafeAreaEnd - _posOffset;
 		_hidePos = _showPos + _hideOffset;
-		base.Position = (_isEnabled ? _showPos : _hidePos);
+		base.GlobalPosition = (_isEnabled ? _showPos : _hidePos);
 	}
+
+	protected override float MaxTouchTargetGrowthRatio => 1f;
 
 	/// <summary>
 	/// Call when we want this button to animate in.
@@ -235,7 +237,7 @@ public class NConfirmButton : NButton
 		_buttonImage.Modulate = Colors.White;
 		_moveTween?.Kill();
 		_moveTween = CreateTween();
-		_moveTween.TweenProperty(this, "position", _showPos, 0.3499999940395355).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back)
+		_moveTween.TweenProperty(this, "global_position", _showPos, 0.3499999940395355).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back)
 			.FromCurrent();
 	}
 
@@ -248,7 +250,7 @@ public class NConfirmButton : NButton
 		_isEnabled = false;
 		_moveTween?.Kill();
 		_moveTween = CreateTween();
-		_moveTween.TweenProperty(this, "position", _hidePos, 0.3499999940395355).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Expo)
+		_moveTween.TweenProperty(this, "global_position", _hidePos, 0.3499999940395355).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Expo)
 			.FromCurrent();
 	}
 

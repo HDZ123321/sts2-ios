@@ -156,8 +156,12 @@ public class NTopBarRoomIcon : NClickableControl
 
 	protected override void OnFocus()
 	{
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly)
+		{
+			KeepTouchFocusOnRelease = true;
+		}
 		string hoverTipPrefixForRoomType = GetHoverTipPrefixForRoomType();
-		NHoverTipSet.CreateAndShow(hoverTip: new HoverTip(new LocString("static_hover_tips", hoverTipPrefixForRoomType + ".title"), new LocString("static_hover_tips", hoverTipPrefixForRoomType + ".description")), owner: _roomIcon)?.SetGlobalPosition(_roomIcon.GlobalPosition + new Vector2(0f, base.Size.Y + 20f));
+		NHoverTipSet.CreateAndShow(hoverTip: new HoverTip(new LocString("static_hover_tips", hoverTipPrefixForRoomType + ".title"), new LocString("static_hover_tips", hoverTipPrefixForRoomType + ".description")), owner: this)?.SetAlignmentBelow(_roomIcon.GlobalPosition + new Vector2(0f, base.Size.Y + 20f));
 	}
 
 	private string GetHoverTipPrefixForRoomType()
@@ -193,7 +197,8 @@ public class NTopBarRoomIcon : NClickableControl
 
 	protected override void OnUnfocus()
 	{
-		NHoverTipSet.Remove(_roomIcon);
+		KeepTouchFocusOnRelease = false;
+		NHoverTipSet.Remove(this);
 	}
 
 	private void UpdateIcon()

@@ -298,6 +298,41 @@ public class NSettingsScreen : NSubmenu
 		LocHelper(content3.GetNode<Node>("SfxVolume"), new LocString("settings_ui", "SFX_VOLUME"));
 		LocHelper(content3.GetNode<Node>("AmbienceVolume"), new LocString("settings_ui", "AMBIENCE_VOLUME"));
 		LocHelper(content3.GetNode<Node>("MuteIfBackground"), new LocString("settings_ui", "BACKGROUND_MUTE"));
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile)
+		{
+			if (SaveManager.Instance.SettingsSave.AspectRatioSetting != MegaCrit.Sts2.Core.Settings.AspectRatioSetting.Auto)
+			{
+				SaveManager.Instance.SettingsSave.AspectRatioSetting = MegaCrit.Sts2.Core.Settings.AspectRatioSetting.Auto;
+			}
+			HideMobileUnsupportedRow(content, "LimitFpsInBackground");
+			HideMobileUnsupportedRow(content2, "DisplaySelection");
+			HideMobileUnsupportedRow(content2, "WindowedResolution");
+			HideMobileUnsupportedRow(content2, "AspectRatio");
+			HideMobileUnsupportedRow(content2, "WindowResizing");
+			HideMobileUnsupportedRow(content2, "VSync");
+			HideMobileUnsupportedRow(content3, "MuteIfBackground");
+		}
+	}
+
+	private static void HideMobileUnsupportedRow(Node container, string rowName)
+	{
+		Control row = container?.GetNodeOrNull<Control>(rowName);
+		if (row == null)
+		{
+			return;
+		}
+		row.Visible = false;
+		Control namedDivider = container.GetNodeOrNull<Control>(rowName + "Divider");
+		if (namedDivider != null)
+		{
+			namedDivider.Visible = false;
+			return;
+		}
+		int idx = row.GetIndex();
+		if (idx + 1 < container.GetChildCount() && container.GetChild(idx + 1) is Control nextSibling && nextSibling.Name.ToString().Contains("Divider", System.StringComparison.OrdinalIgnoreCase))
+		{
+			nextSibling.Visible = false;
+		}
 	}
 
 	/// <summary>
