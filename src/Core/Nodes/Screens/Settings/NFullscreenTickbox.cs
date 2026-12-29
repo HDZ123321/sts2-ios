@@ -3,6 +3,7 @@ using System.ComponentModel;
 using Godot;
 using Godot.Bridge;
 using Godot.NativeInterop;
+using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Platform;
 using MegaCrit.Sts2.Core.Saves;
@@ -11,7 +12,7 @@ using MegaCrit.Sts2.Core.Settings;
 namespace MegaCrit.Sts2.Core.Nodes.Screens.Settings;
 
 [ScriptPath("res://src/Core/Nodes/Screens/Settings/NFullscreenTickbox.cs")]
-public class NFullscreenTickbox : NSettingsTickbox
+public class NFullscreenTickbox : NSettingsTickbox, IResettableSettingNode
 {
 	/// <summary>
 	/// Cached StringNames for the methods contained in this class, for fast lookup.
@@ -42,6 +43,11 @@ public class NFullscreenTickbox : NSettingsTickbox
 		/// Cached name for the 'SetFullscreen' method.
 		/// </summary>
 		public static readonly StringName SetFullscreen = "SetFullscreen";
+
+		/// <summary>
+		/// Cached name for the 'SetFromSettings' method.
+		/// </summary>
+		public static readonly StringName SetFromSettings = "SetFromSettings";
 	}
 
 	/// <summary>
@@ -61,6 +67,11 @@ public class NFullscreenTickbox : NSettingsTickbox
 	public override void _Ready()
 	{
 		ConnectSignals();
+		if (MobileDevice.IsMobile)
+		{
+			SetFromSettings();
+			return;
+		}
 		NGame.Instance.Connect(NGame.SignalName.WindowChange, Callable.From<bool>(OnWindowChange));
 		OnWindowChange(SaveManager.Instance.SettingsSave.AspectRatioSetting == AspectRatioSetting.Auto);
 		if (PlatformUtil.GetSupportedWindowMode().ShouldForceFullscreen())
@@ -69,14 +80,44 @@ public class NFullscreenTickbox : NSettingsTickbox
 		}
 	}
 
+	public void SetFromSettings()
+	{
+		if (MobileDevice.IsMobile)
+		{
+			base.IsTicked = MobileGraphicsProfile.DesignCanvasRendering;
+		}
+		else
+		{
+			base.IsTicked = SaveManager.Instance.SettingsSave.Fullscreen;
+		}
+	}
+
 	protected override void OnTick()
 	{
+		if (MobileDevice.IsMobile)
+		{
+			ApplyMobileDesignCanvas(enable: true);
+			return;
+		}
 		SetFullscreen(fullscreen: true);
 	}
 
 	protected override void OnUntick()
 	{
+		if (MobileDevice.IsMobile)
+		{
+			ApplyMobileDesignCanvas(enable: false);
+			return;
+		}
 		SetFullscreen(fullscreen: false);
+	}
+
+	private void ApplyMobileDesignCanvas(bool enable)
+	{
+		MobileGraphicsProfile.SetDesignCanvasRendering(enable);
+		MobileGraphicsProfile.ApplyRenderScale(GetTree().Root);
+		NGame.Instance?.ApplyDisplaySettings();
+		NGame.Instance?.ApplyFontOversampling();
 	}
 
 	private void OnWindowChange(bool _)
@@ -122,7 +163,7 @@ public class NFullscreenTickbox : NSettingsTickbox
 	[EditorBrowsable(EditorBrowsableState.Never)]
 	internal new static List<MethodInfo> GetGodotMethodList()
 	{
-		List<MethodInfo> list = new List<MethodInfo>(5);
+		List<MethodInfo> list = new List<MethodInfo>(6);
 		list.Add(new MethodInfo(MethodName._Ready, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
 		list.Add(new MethodInfo(MethodName.OnTick, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
 		list.Add(new MethodInfo(MethodName.OnUntick, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
@@ -134,6 +175,7 @@ public class NFullscreenTickbox : NSettingsTickbox
 		{
 			new PropertyInfo(Variant.Type.Bool, "fullscreen", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false)
 		}, null));
+		list.Add(new MethodInfo(MethodName.SetFromSettings, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
 		return list;
 	}
 
@@ -168,6 +210,12 @@ public class NFullscreenTickbox : NSettingsTickbox
 		if (method == MethodName.SetFullscreen && args.Count == 1)
 		{
 			SetFullscreen(VariantUtils.ConvertTo<bool>(in args[0]));
+			ret = default(godot_variant);
+			return true;
+		}
+		if (method == MethodName.SetFromSettings && args.Count == 0)
+		{
+			SetFromSettings();
 			ret = default(godot_variant);
 			return true;
 		}
@@ -208,6 +256,10 @@ public class NFullscreenTickbox : NSettingsTickbox
 			return true;
 		}
 		if (method == MethodName.SetFullscreen)
+		{
+			return true;
+		}
+		if (method == MethodName.SetFromSettings)
 		{
 			return true;
 		}

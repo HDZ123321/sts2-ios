@@ -20,7 +20,7 @@ import UIKit
 // applicationWillTerminate with a background task, and end any orphaned previous-session activity
 // on cold start when no run is active.
 
-private let islandTickSeconds: Double = 0.5
+private let islandForegroundTickSeconds: Double = 2.0
 private let islandStateFileName = "island_state.json"
 private let islandStatusFileName = "island_status.txt"
 private let islandStatusLimit = 8000
@@ -48,11 +48,21 @@ private final class Sts2IslandPoller: @unchecked Sendable {
 			started = true
 			_ = userDir()
 			let source = DispatchSource.makeTimerSource(queue: queue)
-			source.schedule(deadline: .now() + 2.0, repeating: islandTickSeconds)
+			source.schedule(deadline: .now() + 2.0, repeating: islandForegroundTickSeconds, leeway: .milliseconds(250))
 			source.setEventHandler { [weak self] in self?.tick() }
 			source.resume()
 			timer = source
 			#if canImport(UIKit)
+			// Sync immediately whenever the app resigns active so the Dynamic Island / Lock Screen
+			// reflects the exact latest HP/floor the instant the player swipes home or locks the phone.
+			NotificationCenter.default.addObserver(
+				forName: UIApplication.willResignActiveNotification,
+				object: nil,
+				queue: nil) { [weak self] _ in
+					self?.queue.async { [weak self] in
+						self?.tick()
+					}
+				}
 			// Only terminate the Live Activity when the app is actually terminating, not when it
 			// moves to the background (which is when the user sees the Dynamic Island / Lock Screen).
 			NotificationCenter.default.addObserver(
@@ -339,17 +349,29 @@ private final class Sts2IslandPoller: @unchecked Sendable {
 	// MARK: - Diagnostics
 
 	private func status(_ line: String) {
-		NSLog("[Island] %@", line)
 		let dir = resolvedUserDir
 		logQueue.async {
 			guard let dir else { return }
 			let url = dir.appendingPathComponent(islandStatusFileName)
 			let stamp = Self.isoFormatter.string(from: Date())
+			let entry = "[\(stamp)] \(line)\n"
+			let fm = FileManager.default
+			if let attrs = try? fm.attributesOfItem(atPath: url.path),
+			   let size = (attrs[.size] as? NSNumber)?.intValue,
+			   size > 0 && size + entry.utf8.count <= islandStatusLimit,
+			   let handle = try? FileHandle(forWritingTo: url) {
+				defer { try? handle.close() }
+				_ = try? handle.seekToEnd()
+				if let entryData = entry.data(using: .utf8) {
+					try? handle.write(contentsOf: entryData)
+					return
+				}
+			}
 			var existing = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
 			if existing.count > islandStatusLimit {
 				existing = String(existing.suffix(islandStatusLimit / 2))
 			}
-			existing += "[\(stamp)] \(line)\n"
+			existing += entry
 			try? existing.write(to: url, atomically: true, encoding: .utf8)
 		}
 	}

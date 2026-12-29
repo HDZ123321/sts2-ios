@@ -71,6 +71,39 @@ public class StanceVfxController(StanceVfxConfig cfg)
 			return Task.CompletedTask;
 		}
 		Node2D obj = nCreatureVisuals.GetNodeOrNull<Node2D>("StanceVfxContainer") ?? CreateContainer(nCreatureVisuals);
+		if (_vfxInstance != null && GodotObject.IsInstanceValid(_vfxInstance) && _vfxInstance.GetParent() == obj)
+		{
+			_vfxInstance.Visible = true;
+			int childCount = _vfxInstance.GetChildCount();
+			for (int i = 0; i < childCount; i++)
+			{
+				Node child = _vfxInstance.GetChild(i);
+				if (child is WrathGlowSparkSpawner wrath)
+				{
+					wrath.ResumeSpawning();
+				}
+				else if (child is CalmFrostStreakSpawner calm)
+				{
+					calm.ResumeSpawning();
+				}
+				else if (child is DivinityEyeSpawner divinity)
+				{
+					divinity.ResumeSpawning();
+				}
+				else if (child is AuraBlobEmitter blob)
+				{
+					blob.Visible = true;
+					for (int j = 0; j < blob.GetChildCount(); j++)
+					{
+						if (blob.GetChild(j) is CpuParticles2D particles)
+						{
+							particles.Emitting = true;
+						}
+					}
+				}
+			}
+			return Task.CompletedTask;
+		}
 		if (_vfxInstance != null && GodotObject.IsInstanceValid(_vfxInstance))
 		{
 			_vfxInstance.QueueFree();
@@ -121,22 +154,13 @@ public class StanceVfxController(StanceVfxConfig cfg)
 						{
 							continue;
 						}
-						foreach (CpuParticles2D item in auraBlobEmitter.GetChildren().OfType<CpuParticles2D>())
+						for (int k = 0; k < auraBlobEmitter.GetChildCount(); k++)
 						{
-							item.Emitting = false;
-						}
-						SceneTree? tree = auraBlobEmitter.GetTree();
-						if (tree == null)
-						{
-							continue;
-						}
-						tree.CreateTimer(2.5).Timeout += delegate
-						{
-							if (GodotObject.IsInstanceValid(auraBlobEmitter))
+							if (auraBlobEmitter.GetChild(k) is CpuParticles2D item)
 							{
-								auraBlobEmitter.QueueFree();
+								item.Emitting = false;
 							}
-						};
+						}
 					}
 					else
 					{
@@ -153,7 +177,6 @@ public class StanceVfxController(StanceVfxConfig cfg)
 				wrathGlowSparkSpawner.StopSpawning();
 			}
 		}
-		_vfxInstance = null;
 	}
 
 	private void ApplyBodyTint(Creature owner)

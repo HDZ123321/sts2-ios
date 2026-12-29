@@ -91,7 +91,7 @@ public static class PreloadManager
 			EnsureRunAtlasesLoaded();
 			AssetSets.RunSet = new HashSet<string>(GetRunAssetPaths(list, isMultiplayer));
 			await (await LoadAssetSets("characters=" + string.Join(',', list.Select((CharacterModel c) => c.Id.Entry)), AssetSets.CommonAssets, AssetSets.RunSet)).WaitForCompletion();
-			GC.Collect();
+			CollectIfHeapGrew("RunAssets");
 		}
 	}
 
@@ -99,10 +99,11 @@ public static class PreloadManager
 	{
 		if (!TestMode.IsOn)
 		{
+			Cache.UnloadMissedCacheAssets();
 			EnsureAtlasesLoaded();
 			AssetSets.Act = new HashSet<string>(act.AssetPaths);
 			await (await LoadAssetSets("Act=" + act.Id.Entry, AssetSets.CommonAssets, AssetSets.RunSet, AssetSets.Act)).WaitForCompletion();
-			GC.Collect();
+			CollectIfHeapGrew("Act=" + act.Id.Entry);
 		}
 	}
 
@@ -157,7 +158,6 @@ public static class PreloadManager
 		{
 			return;
 		}
-		Cache.UnloadMissedCacheAssets();
 		HashSet<string> hashSet = new HashSet<string>();
 		foreach (string additionalAsset in additionalAssets)
 		{

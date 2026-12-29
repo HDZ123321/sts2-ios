@@ -451,7 +451,12 @@ public class NPotionHolder : NClickableControl
 	/// Uses the potion.
 	/// This may initiate targeting for single-targeted potions. If targeting is cancelled, the potion will not be used.
 	/// </summary>
-	public async Task UsePotion()
+	public Task UsePotion()
+	{
+		return UsePotion(releaseMouseToTarget: false);
+	}
+
+	public async Task UsePotion(bool releaseMouseToTarget)
 	{
 		if (Potion == null)
 		{
@@ -463,7 +468,7 @@ public class NPotionHolder : NClickableControl
 		if (flag || Potion.Model.CanThrowAtAlly())
 		{
 			RunManager.Instance.HoveredModelTracker.OnLocalPotionSelected(Potion.Model);
-			await TargetNode(Potion.Model.TargetType);
+			await TargetNode(Potion.Model.TargetType, releaseMouseToTarget);
 			RunManager.Instance.HoveredModelTracker.OnLocalPotionDeselected();
 		}
 		else
@@ -474,12 +479,18 @@ public class NPotionHolder : NClickableControl
 		}
 	}
 
-	private async Task TargetNode(TargetType targetType)
+	private Task TargetNode(TargetType targetType)
+	{
+		return TargetNode(targetType, releaseMouseToTarget: false);
+	}
+
+	private async Task TargetNode(TargetType targetType, bool releaseMouseToTarget)
 	{
 		Vector2 startPosition = base.GlobalPosition + Vector2.Right * base.Size.X * 0.5f + Vector2.Down * 50f;
 		NTargetManager instance = NTargetManager.Instance;
 		bool isUsingDirectionalNavigation = NControllerManager.Instance.IsUsingDirectionalNavigation;
-		instance.StartTargeting(targetType, startPosition, isUsingDirectionalNavigation ? TargetMode.Controller : TargetMode.ClickMouseToTarget, ShouldCancelTargeting, null);
+		TargetMode mode = (isUsingDirectionalNavigation ? TargetMode.Controller : (releaseMouseToTarget ? TargetMode.ReleaseMouseToTarget : TargetMode.ClickMouseToTarget));
+		instance.StartTargeting(targetType, startPosition, mode, ShouldCancelTargeting, null);
 		Creature creature = Potion.Model.Owner.Creature;
 		if (isUsingDirectionalNavigation && CombatManager.Instance.IsInProgress)
 		{

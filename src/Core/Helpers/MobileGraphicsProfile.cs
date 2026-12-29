@@ -41,14 +41,18 @@ public static class MobileGraphicsProfile
 	/// <summary>Design canvas the scenes are authored against (matches project.godot).</summary>
 	public const int DesignHeight = 1080;
 
-	/// <summary>Frame rate a touch build is allowed to aim for.</summary>
+	/// <summary>Default frame rate ceiling for 60Hz phones and initial battery-friendly mobile setup.</summary>
 	public const int MaxFrameRate = 60;
 
 	/// <summary>
-	/// Frame rate ceiling for tablets. An iPad panel runs at 120Hz and has the thermal headroom for
-	/// it, so the phone ceiling does not apply there.
+	/// Frame rate ceiling for 120Hz ProMotion panels (iPad Pro and ProMotion iPhones).
 	/// </summary>
 	public const int TabletMaxFrameRate = 120;
+
+	/// <summary>
+	/// Maximum frame rate supported by the active mobile display panel (120 on ProMotion phones/tablets, 60 otherwise).
+	/// </summary>
+	public static int EffectiveMaxFrameRate => (MobileDevice.IsTablet || MobileDevice.RefreshRate >= 115f) ? TabletMaxFrameRate : MaxFrameRate;
 
 	/// <summary>Frame rate below which the saved value is raised back up - the game is not playable slower.</summary>
 	public const int MinFrameRate = 30;
@@ -125,10 +129,15 @@ public static class MobileGraphicsProfile
 		{
 			return frameRate;
 		}
-		int maxFrameRate = (MobileDevice.IsTablet ? TabletMaxFrameRate : MaxFrameRate);
-		if (frameRate <= 0 || frameRate > maxFrameRate)
+		int defaultCap = (MobileDevice.IsTablet ? TabletMaxFrameRate : MaxFrameRate);
+		int ceiling = EffectiveMaxFrameRate;
+		if (frameRate <= 0)
 		{
-			return maxFrameRate;
+			return defaultCap;
+		}
+		if (frameRate > ceiling)
+		{
+			return ceiling;
 		}
 		if (frameRate < MinFrameRate)
 		{

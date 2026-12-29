@@ -46,7 +46,7 @@ dotnet publish sts2.csproj \
     -r ios-arm64 \
     -p:GodotTargetPlatform=ios \
     -p:PublishAot=true \
-    -p:StripSymbols=false \
+    -p:StripSymbols=true \
     -o "$PUBLISH_DIR"
 
 OBJ_DLL="$PROJ/.godot/mono/temp/obj/$CONFIG/ios-arm64/sts2.dll"
@@ -137,6 +137,25 @@ for pck in Watcher.pck RegentArt.pck RegentFemArt.pck; do
         cp "$HERE/res/$pck" "$APP/$pck"
     fi
 done
+
+if [ -d "$PUBLISH_DIR/sts2.dylib.dSYM" ]; then
+    mkdir -p "$ARCHIVE/dSYMs"
+    cp -R "$PUBLISH_DIR/sts2.dylib.dSYM" "$ARCHIVE/dSYMs/"
+fi
+
+cat > "$APP/override.cfg" <<'CFG'
+config_version=5
+
+[application]
+run/flush_stdout_on_print=false
+
+[debug]
+file_logging/enable_file_logging=false
+settings/gdscript/always_track_call_stacks=false
+
+[rendering]
+rendering_device/driver.ios="metal"
+CFG
 
 if [ "$EMBED_ISLAND" = "1" ]; then
     python3 "$HERE/tools/build_island_extension.py" --app "$APP" --bundle-id "${BUNDLE_ID}.island"

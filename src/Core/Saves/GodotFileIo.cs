@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -17,6 +19,130 @@ namespace MegaCrit.Sts2.Core.Saves;
 /// </summary>
 public class GodotFileIo : ISaveStore
 {
+	private readonly struct PendingSaveJob
+	{
+		public readonly string GodotPath;
+
+		public readonly string SystemPath;
+
+		public readonly byte[] Bytes;
+
+		public PendingSaveJob(string godotPath, string systemPath, byte[] bytes)
+		{
+			GodotPath = godotPath;
+			SystemPath = systemPath;
+			Bytes = bytes;
+		}
+	}
+
+	private static readonly bool _useBackgroundSaveQueue = OS.HasFeature("mobile");
+
+	private static readonly ConcurrentDictionary<string, byte[]> _pendingWrites = new ConcurrentDictionary<string, byte[]>(StringComparer.Ordinal);
+
+	private static readonly ConcurrentQueue<PendingSaveJob> _writeQueue = new ConcurrentQueue<PendingSaveJob>();
+
+	private static readonly object _workerSync = new object();
+
+	private static readonly ManualResetEventSlim _idleEvent = new ManualResetEventSlim(initialState: true);
+
+	private static bool _workerRunning;
+
+	/// <summary>
+	/// Synchronously drains all queued background save writes (called on app pause/quit or before directory mutations).
+	/// </summary>
+	public static void FlushAllPendingWrites(int timeoutMs = 2000)
+	{
+		if (!_idleEvent.IsSet)
+		{
+			_idleEvent.Wait(timeoutMs);
+		}
+	}
+
+	private static void EnqueueBackgroundWrite(string godotPath, byte[] bytes)
+	{
+		byte[] snapshot = (byte[])bytes.Clone();
+		string systemPath = ProjectSettings.GlobalizePath(godotPath);
+		_pendingWrites[godotPath] = snapshot;
+		_writeQueue.Enqueue(new PendingSaveJob(godotPath, systemPath, snapshot));
+		lock (_workerSync)
+		{
+			if (!_workerRunning)
+			{
+				_workerRunning = true;
+				_idleEvent.Reset();
+				ThreadPool.QueueUserWorkItem(ProcessBackgroundWrites);
+			}
+		}
+	}
+
+	private static void ProcessBackgroundWrites(object? _)
+	{
+		while (true)
+		{
+			while (_writeQueue.TryDequeue(out PendingSaveJob job))
+			{
+				try
+				{
+					// Skip superseded intermediate snapshots if a newer write to the same file is already queued.
+					if (_pendingWrites.TryGetValue(job.GodotPath, out byte[]? latest) && !object.ReferenceEquals(latest, job.Bytes))
+					{
+						continue;
+					}
+					CommitSystemFileAtomic(job.SystemPath, job.Bytes);
+				}
+				catch (Exception ex)
+				{
+					Log.Error($"Background save write failed for {job.GodotPath}: {ex.Message}");
+				}
+				finally
+				{
+					((ICollection<KeyValuePair<string, byte[]>>)_pendingWrites).Remove(new KeyValuePair<string, byte[]>(job.GodotPath, job.Bytes));
+				}
+			}
+
+			lock (_workerSync)
+			{
+				if (_writeQueue.IsEmpty)
+				{
+					_workerRunning = false;
+					_idleEvent.Set();
+					return;
+				}
+			}
+		}
+	}
+
+	private static void CommitSystemFileAtomic(string systemPath, byte[] bytes)
+	{
+		string? dir = Path.GetDirectoryName(systemPath);
+		if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+		{
+			Directory.CreateDirectory(dir);
+		}
+		// Write and F_FULLFSYNC the new .tmp file ONCE on the background worker, then rotate the previous
+		// whole primary file to .backup without a redundant full-file re-write + second F_FULLFSYNC.
+		string tempPath = systemPath + ".tmp";
+		using (FileStream fs = new FileStream(tempPath, FileMode.Create, System.IO.FileAccess.Write, FileShare.None))
+		{
+			fs.Write(bytes, 0, bytes.Length);
+			fs.Flush(flushToDisk: true);
+		}
+		if (File.Exists(systemPath))
+		{
+			try
+			{
+				string existing = File.ReadAllText(systemPath, Encoding.UTF8);
+				if (SaveContent.IsWhole(existing))
+				{
+					File.Copy(systemPath, systemPath + ".backup", overwrite: true);
+				}
+			}
+			catch
+			{
+			}
+		}
+		File.Move(tempPath, systemPath, overwrite: true);
+	}
 	/// <summary>
 	/// WARNING: ONLY CHANGE THIS IN TESTS.
 	/// The directory that your save files live at.
@@ -42,6 +168,10 @@ public class GodotFileIo : ISaveStore
 	public string? ReadFile(string path)
 	{
 		path = GetFullPath(path);
+		if (_pendingWrites.TryGetValue(path, out byte[]? pending))
+		{
+			return Encoding.UTF8.GetString(pending);
+		}
 		using Godot.FileAccess fileAccess = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Read);
 		if (fileAccess == null)
 		{
@@ -61,6 +191,10 @@ public class GodotFileIo : ISaveStore
 	public async Task<string?> ReadFileAsync(string path)
 	{
 		path = GetFullPath(path);
+		if (_pendingWrites.TryGetValue(path, out byte[]? pending))
+		{
+			return Encoding.UTF8.GetString(pending);
+		}
 		ValidateGodotFilePath(path);
 		string result;
 		await using (FileAccessStream stream = new FileAccessStream(path, Godot.FileAccess.ModeFlags.Read))
@@ -81,6 +215,10 @@ public class GodotFileIo : ISaveStore
 	public int GetFileSize(string path)
 	{
 		path = GetFullPath(path);
+		if (_pendingWrites.TryGetValue(path, out byte[]? pending))
+		{
+			return pending.Length;
+		}
 		return (int)Godot.FileAccess.GetSize(path);
 	}
 
@@ -106,6 +244,11 @@ public class GodotFileIo : ISaveStore
 	{
 		path = GetFullPath(path);
 		ValidateGodotFilePath(path);
+		if (_useBackgroundSaveQueue)
+		{
+			EnqueueBackgroundWrite(path, bytes);
+			return;
+		}
 		CopyBackup(path);
 		string tempPath = path + ".tmp";
 		FileWriteRetry.Run(tempPath, delegate
@@ -139,6 +282,11 @@ public class GodotFileIo : ISaveStore
 	{
 		path = GetFullPath(path);
 		ValidateGodotFilePath(path);
+		if (_useBackgroundSaveQueue)
+		{
+			EnqueueBackgroundWrite(path, bytes);
+			return;
+		}
 		CopyBackup(path);
 		string tempPath = path + ".tmp";
 		long bytesWritten = 0L;
@@ -156,7 +304,8 @@ public class GodotFileIo : ISaveStore
 
 	public bool FileExists(string path)
 	{
-		return Godot.FileAccess.FileExists(GetFullPath(path));
+		string fullPath = GetFullPath(path);
+		return _pendingWrites.ContainsKey(fullPath) || Godot.FileAccess.FileExists(fullPath);
 	}
 
 	public bool DirectoryExists(string path)
@@ -166,7 +315,12 @@ public class GodotFileIo : ISaveStore
 
 	public void DeleteFile(string path)
 	{
-		Error error = DirAccess.RemoveAbsolute(GetFullPath(path));
+		string fullPath = GetFullPath(path);
+		if (_pendingWrites.ContainsKey(fullPath))
+		{
+			FlushAllPendingWrites();
+		}
+		Error error = DirAccess.RemoveAbsolute(fullPath);
 		if (error != Error.Ok && (FileExists(path) || DirectoryExists(path)))
 		{
 			Log.Error($"Error deleting path {path}: {error}");
@@ -175,6 +329,7 @@ public class GodotFileIo : ISaveStore
 
 	public void RenameFile(string sourcePath, string destinationPath)
 	{
+		FlushAllPendingWrites();
 		if (!FileExists(sourcePath))
 		{
 			throw new SaveException("Cannot rename file: source does not exist. source=" + GetFullPath(sourcePath));
@@ -232,6 +387,7 @@ public class GodotFileIo : ISaveStore
 
 	public void DeleteDirectory(string directoryPath)
 	{
+		FlushAllPendingWrites();
 		directoryPath = GetFullPath(directoryPath);
 		if (!DirAccess.DirExistsAbsolute(directoryPath))
 		{

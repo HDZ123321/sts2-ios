@@ -112,6 +112,8 @@ public static class HandPosHelper
 
 	private static readonly Vector2 _baseScale = Vector2.One * 0.8f;
 
+	private static readonly Vector2 _phoneBaseScale = Vector2.One * 0.86f;
+
 	/// <summary>
 	/// Returns the position of a card when given the total number of cards in
 	/// the hand (handSize) and the index of the card you want the position of.
@@ -129,7 +131,14 @@ public static class HandPosHelper
 		{
 			throw new ArgumentOutOfRangeException($"Card index {cardIndex} is greater than {_cardPositionData[handSize - 1].Length}!");
 		}
-		return _cardPositionData[handSize - 1][cardIndex];
+		Vector2 pos = _cardPositionData[handSize - 1][cardIndex];
+		if (MobileDevice.IsPhone && handSize >= 6)
+		{
+			// Ultrawide phone safe areas (~19.5:9) have ample horizontal room; spreading dense hands by 12%
+			// widens each card's exposed thumb strip without encroaching on the draw/discard pile corners.
+			pos.X *= 1.12f;
+		}
+		return pos;
 	}
 
 	/// <summary>
@@ -159,13 +168,14 @@ public static class HandPosHelper
 	/// <returns></returns>
 	public static Vector2 GetScale(int handSize)
 	{
-		return _baseScale * handSize switch
+		Vector2 basis = (MobileDevice.IsPhone ? _phoneBaseScale : _baseScale);
+		return basis * handSize switch
 		{
 			8 => 0.95f, 
 			9 => 0.9f, 
-			10 => 0.85f, 
-			11 => 0.8f, 
-			12 => 0.75f, 
+			10 => 0.86f, 
+			11 => 0.82f, 
+			12 => 0.77f, 
 			_ => 1f, 
 		};
 	}

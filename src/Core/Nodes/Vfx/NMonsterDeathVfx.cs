@@ -178,9 +178,20 @@ public class NMonsterDeathVfx : Node2D
 		Vector2 size = rect.Value.Size;
 		int num = Mathf.RoundToInt(Mathf.Max(size.X, size.Y));
 		size = new Vector2(num, num);
-		node.Size = new Vector2I(num, num) * 2;
-		node.Size2DOverride = new Vector2I(num, num);
-		GetNode<Sprite2D>("Visual").Scale /= 2f * instance.SceneContainer.Scale;
+		if (MobileDevice.IsMobile)
+		{
+			int rtEdge = Mathf.Clamp(num, 64, 768);
+			float rtScale = (num > 0) ? ((float)rtEdge / (float)num) : 1f;
+			node.Size = new Vector2I(rtEdge, rtEdge);
+			node.Size2DOverride = new Vector2I(num, num);
+			GetNode<Sprite2D>("Visual").Scale /= rtScale * instance.SceneContainer.Scale;
+		}
+		else
+		{
+			node.Size = new Vector2I(num, num) * 2;
+			node.Size2DOverride = new Vector2I(num, num);
+			GetNode<Sprite2D>("Visual").Scale /= 2f * instance.SceneContainer.Scale;
+		}
 		Vector2 vector10 = base.GlobalPosition - size * 0.5f;
 		foreach (NCreature creatureNode in _creatureNodes)
 		{
@@ -204,6 +215,10 @@ public class NMonsterDeathVfx : Node2D
 		SubViewport node = GetNode<SubViewport>("Viewport");
 		Sprite2D node2 = GetNode<Sprite2D>("Visual");
 		CpuParticles2D node3 = GetNode<CpuParticles2D>("%Particles");
+		if (MobileDevice.IsMobile && node3.Amount > 96)
+		{
+			node3.Amount = 96;
+		}
 		node3.EmissionSphereRadius = (float)node.Size.Y / 4f;
 		node3.Emitting = true;
 		float num = 0.1f * GetViewportRect().Size.X;

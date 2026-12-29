@@ -189,6 +189,8 @@ public class NCardRewardSelectionScreen : Control, IOverlayScreen, IScreenContex
 
 	private Control _inspectPrompt;
 
+	private NCardHolder? _mobilePreviewHolder;
+
 	private TaskCompletionSource<int?>? _completionSource;
 
 	private Tween? _cardTween;
@@ -250,6 +252,11 @@ public class NCardRewardSelectionScreen : Control, IOverlayScreen, IScreenContex
 		_banner = GetNode<NCommonBanner>("UI/Banner");
 		_rewardAlternativesContainer = GetNode<Control>("UI/RewardAlternatives");
 		_inspectPrompt = GetNode<Control>("%InspectPrompt");
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly)
+		{
+			_inspectPrompt.MouseFilter = MouseFilterEnum.Stop;
+			_inspectPrompt.GuiInput += OnMobileInspectPromptInput;
+		}
 		_rewardAlternativesContainer.ApplyRtlLayout();
 		_banner.label.SetTextAutoSize(new LocString("gameplay_ui", "CHOOSE_CARD_HEADER").GetRawText());
 		_banner.AnimateIn();
@@ -265,6 +272,7 @@ public class NCardRewardSelectionScreen : Control, IOverlayScreen, IScreenContex
 	/// </summary>
 	public void RefreshOptions(IReadOnlyList<CardCreationResult> options, IReadOnlyList<CardRewardAlternative> extraOptions)
 	{
+		_mobilePreviewHolder = null;
 		_options = options;
 		_extraOptions = extraOptions;
 		Vector2 vector = Vector2.Left * (_options.Count - 1) * 350f * 0.5f;
@@ -358,7 +366,36 @@ public class NCardRewardSelectionScreen : Control, IOverlayScreen, IScreenContex
 		{
 			throw new InvalidOperationException("CardsSelected must be awaited before a card is selected!");
 		}
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly && _mobilePreviewHolder != cardHolder)
+		{
+			if (_mobilePreviewHolder != null && GodotObject.IsInstanceValid(_mobilePreviewHolder))
+			{
+				_mobilePreviewHolder.Hitbox.ForceClearTouchFocus();
+				_mobilePreviewHolder.Scale = _mobilePreviewHolder.SmallScale;
+			}
+			_mobilePreviewHolder = cardHolder;
+			cardHolder.Hitbox.KeepTouchFocusOnRelease = true;
+			cardHolder.Scale = Vector2.One * 0.95f;
+			MegaCrit.Sts2.Core.Helpers.MobileHaptics.Selection();
+			return;
+		}
+		cardHolder.Hitbox.KeepTouchFocusOnRelease = false;
+		_mobilePreviewHolder = null;
+		MegaCrit.Sts2.Core.Helpers.MobileHaptics.Light();
 		_completionSource.SetResult(_options.FirstIndex((CardCreationResult o) => o.Card == cardHolder.CardModel));
+	}
+
+	private void OnMobileInspectPromptInput(InputEvent inputEvent)
+	{
+		if (inputEvent is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left && mb.IsReleased())
+		{
+			NCardHolder? target = _mobilePreviewHolder ?? _cardRow.GetChildren().OfType<NGridCardHolder>().FirstOrDefault();
+			if (target != null && GodotObject.IsInstanceValid(target))
+			{
+				InspectCard(target);
+				GetViewport()?.SetInputAsHandled();
+			}
+		}
 	}
 
 	private void InspectCard(NCardHolder cardHolder)
@@ -448,7 +485,8 @@ public class NCardRewardSelectionScreen : Control, IOverlayScreen, IScreenContex
 
 	private void UpdateControllerIcons()
 	{
-		_inspectPrompt.Visible = NControllerManager.Instance.IsUsingDirectionalNavigation;
+		_inspectPrompt.Visible = NControllerManager.Instance.IsUsingDirectionalNavigation || MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly;
+		_inspectPrompt.GetNode<NHotkeyIcon>("%HotkeyIcon").Visible = !MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly;
 		_inspectPrompt.GetNode<NHotkeyIcon>("%HotkeyIcon").UpdateInput(MegaInput.confirm);
 		_inspectPrompt.GetNode<MegaLabel>("Label").SetTextAutoSize(new LocString("gameplay_ui", "TO_INSPECT_PROMPT").GetFormattedText());
 	}

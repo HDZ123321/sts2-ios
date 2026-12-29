@@ -69,6 +69,19 @@ public record struct HoverTip : IHoverTip
 		Icon = icon;
 	}
 
+	public HoverTip(string id, string title, string description, Texture2D? icon = null)
+	{
+		IsSmart = false;
+		IsDebuff = false;
+		IsInstanced = false;
+		CanonicalModel = null;
+		ShouldOverrideTextOverflow = false;
+		Id = id;
+		Title = title;
+		Description = description;
+		Icon = icon;
+	}
+
 	public HoverTip(AfflictionModel affliction, LocString description)
 	{
 		IsSmart = false;

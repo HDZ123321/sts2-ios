@@ -39,6 +39,11 @@ public class NPower : Control
 		public new static readonly StringName _ExitTree = "_ExitTree";
 
 		/// <summary>
+		/// Cached name for the '_HasPoint' method.
+		/// </summary>
+		public new static readonly StringName _HasPoint = "_HasPoint";
+
+		/// <summary>
 		/// Cached name for the 'Reload' method.
 		/// </summary>
 		public static readonly StringName Reload = "Reload";
@@ -331,6 +336,26 @@ public class NPower : Control
 		base.MouseFilter = MouseFilterEnum.Stop;
 	}
 
+	public override bool _HasPoint(Vector2 point)
+	{
+		if (!MobileDevice.IsTouchOnly)
+		{
+			return base._HasPoint(point);
+		}
+		Vector2 currentSize = base.Size;
+		if (currentSize.X <= 0f || currentSize.Y <= 0f)
+		{
+			return base._HasPoint(point);
+		}
+		Vector2 scale = GetGlobalTransform().Scale;
+		float scaleX = Mathf.Max(Mathf.Abs(scale.X), 0.01f);
+		float scaleY = Mathf.Max(Mathf.Abs(scale.Y), 0.01f);
+		float width = Mathf.Max(currentSize.X, 48f / scaleX);
+		float height = Mathf.Max(currentSize.Y, 64f / scaleY);
+		Vector2 grow = (new Vector2(width, height) - currentSize) * 0.5f;
+		return new Rect2(-grow, new Vector2(width, height)).HasPoint(point);
+	}
+
 	/// <summary>
 	/// Get the method information for all the methods declared in this class.
 	/// This method is used by Godot to register the available methods in the editor.
@@ -339,10 +364,14 @@ public class NPower : Control
 	[EditorBrowsable(EditorBrowsableState.Never)]
 	internal static List<MethodInfo> GetGodotMethodList()
 	{
-		List<MethodInfo> list = new List<MethodInfo>(14);
+		List<MethodInfo> list = new List<MethodInfo>(15);
 		list.Add(new MethodInfo(MethodName._Ready, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
 		list.Add(new MethodInfo(MethodName._EnterTree, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
 		list.Add(new MethodInfo(MethodName._ExitTree, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
+		list.Add(new MethodInfo(MethodName._HasPoint, new PropertyInfo(Variant.Type.Bool, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, new List<PropertyInfo>
+		{
+			new PropertyInfo(Variant.Type.Vector2, "point", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false)
+		}, null));
 		list.Add(new MethodInfo(MethodName.Reload, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
 		list.Add(new MethodInfo(MethodName.OnPulsingStarted, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
 		list.Add(new MethodInfo(MethodName.OnPulsingStopped, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
@@ -377,6 +406,11 @@ public class NPower : Control
 		{
 			_ExitTree();
 			ret = default(godot_variant);
+			return true;
+		}
+		if (method == MethodName._HasPoint && args.Count == 1)
+		{
+			ret = VariantUtils.CreateFrom<bool>(_HasPoint(VariantUtils.ConvertTo<Vector2>(in args[0])));
 			return true;
 		}
 		if (method == MethodName.Reload && args.Count == 0)
@@ -461,6 +495,10 @@ public class NPower : Control
 			return true;
 		}
 		if (method == MethodName._ExitTree)
+		{
+			return true;
+		}
+		if (method == MethodName._HasPoint)
 		{
 			return true;
 		}

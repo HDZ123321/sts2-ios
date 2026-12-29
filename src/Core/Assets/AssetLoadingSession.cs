@@ -11,6 +11,10 @@ public class AssetLoadingSession
 {
 	private const int _batchSize = 128;
 
+	private const long _finalizeFrameBudgetMs = 6L;
+
+	private const long _vfxFrameBudgetMs = 4L;
+
 	private readonly string _name;
 
 	private readonly ConcurrentDictionary<string, Resource> _cache;
@@ -110,7 +114,10 @@ public class AssetLoadingSession
 		{
 			ProcessVfxQueue();
 		}
-		Log.Debug($"Preloading '{_name}' Process: toLoad={_toLoad.Count} loading={_loading.Count} finalizing={_finalizing.Count} vfx={_vfxScenes.Count}");
+		if (Log.WillLog(LogLevel.Debug))
+		{
+			Log.Debug($"Preloading '{_name}' Process: toLoad={_toLoad.Count} loading={_loading.Count} finalizing={_finalizing.Count} vfx={_vfxScenes.Count}");
+		}
 		if (_toLoad.Count == 0 && _loading.Count == 0 && _finalizing.Count == 0 && _vfxScenes.Count == 0 && !_vfxLoading)
 		{
 			Log.Info($"Preloading '{_name}' Complete: assets={_totalLoaded} time_elapsed={_stopwatch.ElapsedMilliseconds:N0}ms");
@@ -126,49 +133,63 @@ public class AssetLoadingSession
 	/// </summary>
 	private void ProcessVfxQueue()
 	{
-		if (_vfxLoading)
+		long startMs = _stopwatch.ElapsedMilliseconds;
+		while (true)
 		{
-			switch (ResourceLoader.LoadThreadedGetStatus(_currentVfxPath))
+			if (_vfxLoading)
 			{
-			case ResourceLoader.ThreadLoadStatus.Loaded:
-				AddToCache(ResourceLoader.LoadThreadedGet(_currentVfxPath), _currentVfxPath);
-				_vfxLoading = false;
-				break;
-			case ResourceLoader.ThreadLoadStatus.InvalidResource:
-			case ResourceLoader.ThreadLoadStatus.Failed:
-				Log.Error("Failed to load VFX scene: " + _currentVfxPath);
-				_vfxLoading = false;
-				break;
-			}
-			return;
-		}
-		string result;
-		while (_vfxScenes.TryDequeue(out result))
-		{
-			if (!_cache.ContainsKey(result))
-			{
-				if (ResourceLoader.LoadThreadedRequest(result, "", useSubThreads: false, ResourceLoader.CacheMode.Reuse) == Error.Ok)
+				switch (ResourceLoader.LoadThreadedGetStatus(_currentVfxPath))
 				{
-					_currentVfxPath = result;
-					_vfxLoading = true;
+				case ResourceLoader.ThreadLoadStatus.Loaded:
+					AddToCache(ResourceLoader.LoadThreadedGet(_currentVfxPath), _currentVfxPath);
+					_vfxLoading = false;
 					break;
+				case ResourceLoader.ThreadLoadStatus.InvalidResource:
+				case ResourceLoader.ThreadLoadStatus.Failed:
+					Log.Error("Failed to load VFX scene: " + _currentVfxPath);
+					_vfxLoading = false;
+					break;
+				default:
+					return;
 				}
-				Log.Error("Error requesting VFX load for path: " + result);
+			}
+			string? result;
+			while (_vfxScenes.TryDequeue(out result))
+			{
+				if (!_cache.ContainsKey(result))
+				{
+					if (ResourceLoader.LoadThreadedRequest(result, "", useSubThreads: false, ResourceLoader.CacheMode.Reuse) == Error.Ok)
+					{
+						_currentVfxPath = result;
+						_vfxLoading = true;
+						break;
+					}
+					Log.Error("Error requesting VFX load for path: " + result);
+				}
+			}
+			if (!_vfxLoading || _stopwatch.ElapsedMilliseconds - startMs >= _vfxFrameBudgetMs)
+			{
+				return;
 			}
 		}
 	}
 
 	private void FinalizeLoading()
 	{
+		long startMs = _stopwatch.ElapsedMilliseconds;
+		int finalizedThisFrame = 0;
 		while (_finalizing.Count != 0)
 		{
-			if (!_finalizing.TryDequeue(out string result))
+			if (!_finalizing.TryDequeue(out string? result))
 			{
 				Log.Error("Failed to dequeue finalizing asset!");
+				break;
 			}
-			else
+			AddToCache(ResourceLoader.LoadThreadedGet(result), result);
+			finalizedThisFrame++;
+			if (finalizedThisFrame >= 4 && _stopwatch.ElapsedMilliseconds - startMs >= _finalizeFrameBudgetMs)
 			{
-				AddToCache(ResourceLoader.LoadThreadedGet(result), result);
+				break;
 			}
 		}
 	}

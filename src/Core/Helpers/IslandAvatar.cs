@@ -38,6 +38,8 @@ public static class IslandAvatar
 	/// </summary>
 	private const string Stem = "island_avatar";
 
+	private const string CacheSubdir = "island_avatar_cache_v1";
+
 	/// <summary>
 	/// Ceiling for the encoded image. ActivityKit's hard limit is 4096 bytes for the archived
 	/// attributes plus content state; the struct's integers, the character name and the archiving
@@ -117,6 +119,12 @@ public static class IslandAvatar
 	/// </summary>
 	private static string? Encode(CharacterModel character)
 	{
+		string safeId = SanitizeFileToken(character.Id.Entry.ToLowerInvariant());
+		if (TryRestoreFromDiskCache(safeId, out string cachedPublished))
+		{
+			return cachedPublished;
+		}
+
 		using Image? source = LoadPortrait(character);
 		if (source == null)
 		{
@@ -135,7 +143,7 @@ public static class IslandAvatar
 			using Image scaled = Fit(source, edge, flattenAlphaForJpeg: true);
 			foreach (float quality in Qualities)
 			{
-				if (TryWrite(scaled, edge, quality, jpeg: true, out string name, out long bytes))
+				if (TryWrite(scaled, edge, quality, jpeg: true, safeId, out string name, out long bytes))
 				{
 					Log.Info($"[Island] avatar for '{character.Id.Entry}': {scaled.GetWidth()}x{scaled.GetHeight()} jpeg q={quality.ToString(CultureInfo.InvariantCulture)}, {bytes.ToString(CultureInfo.InvariantCulture)} bytes");
 					return name;
@@ -151,7 +159,7 @@ public static class IslandAvatar
 				continue;
 			}
 			using Image scaled = Fit(source, edge, flattenAlphaForJpeg: false);
-			if (TryWrite(scaled, edge, 0f, jpeg: false, out string name, out long bytes))
+			if (TryWrite(scaled, edge, 0f, jpeg: false, safeId, out string name, out long bytes))
 			{
 				Log.Info($"[Island] avatar for '{character.Id.Entry}': {scaled.GetWidth()}x{scaled.GetHeight()} png, {bytes.ToString(CultureInfo.InvariantCulture)} bytes");
 				return name;
@@ -163,11 +171,79 @@ public static class IslandAvatar
 		return null;
 	}
 
+	private static bool TryRestoreFromDiskCache(string safeId, out string publishedName)
+	{
+		publishedName = string.Empty;
+		if (string.IsNullOrEmpty(safeId))
+		{
+			return false;
+		}
+		try
+		{
+			string cacheDir = Path.Combine(OS.GetUserDataDir(), CacheSubdir);
+			string jpgCache = Path.Combine(cacheDir, safeId + ".jpg");
+			if (TryPublishCachedFile(jpgCache, jpeg: true, out publishedName))
+			{
+				return true;
+			}
+			string pngCache = Path.Combine(cacheDir, safeId + ".png");
+			if (TryPublishCachedFile(pngCache, jpeg: false, out publishedName))
+			{
+				return true;
+			}
+		}
+		catch
+		{
+		}
+		return false;
+	}
+
+	private static bool TryPublishCachedFile(string cacheFile, bool jpeg, out string publishedName)
+	{
+		publishedName = string.Empty;
+		if (!File.Exists(cacheFile))
+		{
+			return false;
+		}
+		FileInfo info = new FileInfo(cacheFile);
+		if (info.Length <= 0 || info.Length > BudgetBytes)
+		{
+			return false;
+		}
+		string candidate = (jpeg ? (Stem + ".jpg") : (Stem + ".png"));
+		string other = (jpeg ? (Stem + ".png") : (Stem + ".jpg"));
+		string target = AbsolutePath(candidate);
+		string tmp = target + ".tmp";
+		File.Copy(cacheFile, tmp, overwrite: true);
+		File.Move(tmp, target, overwrite: true);
+		Delete(UserPath(other));
+		publishedName = candidate;
+		return true;
+	}
+
+	private static string SanitizeFileToken(string raw)
+	{
+		System.Text.StringBuilder sb = new System.Text.StringBuilder(raw.Length);
+		for (int i = 0; i < raw.Length; i++)
+		{
+			char ch = raw[i];
+			if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-')
+			{
+				sb.Append(ch);
+			}
+			else
+			{
+				sb.Append('_');
+			}
+		}
+		return sb.ToString();
+	}
+
 	/// <summary>
 	/// Encodes one candidate into memory and, if it fits <see cref="BudgetBytes" />, commits it to
 	/// disk. Encoding to a buffer first keeps the ladder from leaving half-tried files behind.
 	/// </summary>
-	private static bool TryWrite(Image image, int edge, float quality, bool jpeg, out string name, out long bytes)
+	private static bool TryWrite(Image image, int edge, float quality, bool jpeg, string safeId, out string name, out long bytes)
 	{
 		name = string.Empty;
 		bytes = 0L;
@@ -198,6 +274,19 @@ public static class IslandAvatar
 			File.WriteAllBytes(tmp, buffer);
 			File.Move(tmp, target, overwrite: true);
 			Delete(UserPath(other));
+			if (!string.IsNullOrEmpty(safeId))
+			{
+				try
+				{
+					string cacheDir = Path.Combine(OS.GetUserDataDir(), CacheSubdir);
+					Directory.CreateDirectory(cacheDir);
+					string cachePath = Path.Combine(cacheDir, safeId + (jpeg ? ".jpg" : ".png"));
+					File.WriteAllBytes(cachePath, buffer);
+				}
+				catch
+				{
+				}
+			}
 		}
 		catch (Exception ex)
 		{

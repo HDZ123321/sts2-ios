@@ -87,9 +87,20 @@ public class WrathGlowSparkSpawner : Node2D
 
 	private Texture2D _texture;
 
+	private static CanvasItemMaterial? s_sharedAdditiveMat;
+
+	private readonly Stack<Sprite2D> _spritePool = new Stack<Sprite2D>(32);
+
 	public void StopSpawning()
 	{
 		_stopping = true;
+	}
+
+	public void ResumeSpawning()
+	{
+		_stopping = false;
+		Visible = true;
+		SetProcess(enable: true);
 	}
 
 	public override void _Ready()
@@ -98,10 +109,14 @@ public class WrathGlowSparkSpawner : Node2D
 		base.Position *= _s;
 		_rng = new RandomNumberGenerator();
 		_rng.Randomize();
-		_mat = new CanvasItemMaterial
+		if (s_sharedAdditiveMat == null || !GodotObject.IsInstanceValid(s_sharedAdditiveMat))
 		{
-			BlendMode = CanvasItemMaterial.BlendModeEnum.Add
-		};
+			s_sharedAdditiveMat = new CanvasItemMaterial
+			{
+				BlendMode = CanvasItemMaterial.BlendModeEnum.Add
+			};
+		}
+		_mat = s_sharedAdditiveMat;
 		_texture = ResolveTexture();
 		for (int i = 0; i < 20; i++)
 		{
@@ -124,7 +139,8 @@ public class WrathGlowSparkSpawner : Node2D
 		}
 		else if (_sparks.Count == 0)
 		{
-			QueueFree();
+			Visible = false;
+			SetProcess(enable: false);
 			return;
 		}
 		for (int num2 = _sparks.Count - 1; num2 >= 0; num2--)
@@ -135,7 +151,8 @@ public class WrathGlowSparkSpawner : Node2D
 			{
 				if (GodotObject.IsInstanceValid(value.Sprite))
 				{
-					value.Sprite.QueueFree();
+					value.Sprite.Visible = false;
+					_spritePool.Push(value.Sprite);
 				}
 				_sparks.RemoveAt(num2);
 			}
@@ -167,10 +184,20 @@ public class WrathGlowSparkSpawner : Node2D
 			StopSpawning();
 			return;
 		}
-		Sprite2D sprite2D = new Sprite2D();
-		sprite2D.Texture = _texture;
-		sprite2D.Material = _mat;
-		sprite2D.Offset = new Vector2(0f, -31f * _s);
+		Sprite2D sprite2D;
+		bool fromPool = _spritePool.Count > 0;
+		if (fromPool)
+		{
+			sprite2D = _spritePool.Pop();
+			sprite2D.Visible = true;
+		}
+		else
+		{
+			sprite2D = new Sprite2D();
+			sprite2D.Texture = _texture;
+			sprite2D.Material = _mat;
+			sprite2D.Offset = new Vector2(0f, -31f * _s);
+		}
 		float s = _rng.RandfRange(0f, (float)Math.PI * 2f);
 		float num = _rng.RandfRange(0f, 205f * _s);
 		sprite2D.Position = new Vector2(Mathf.Cos(s) * num, Mathf.Sin(s) * num);
@@ -187,7 +214,15 @@ public class WrathGlowSparkSpawner : Node2D
 			sprite2D.ZAsRelative = false;
 			sprite2D.ZIndex = -1;
 		}
-		AddChild(sprite2D, forceReadableName: false, InternalMode.Disabled);
+		else
+		{
+			sprite2D.ZAsRelative = true;
+			sprite2D.ZIndex = 0;
+		}
+		if (!fromPool)
+		{
+			AddChild(sprite2D, forceReadableName: false, InternalMode.Disabled);
+		}
 		_sparks.Add(new SparkData
 		{
 			Sprite = sprite2D,

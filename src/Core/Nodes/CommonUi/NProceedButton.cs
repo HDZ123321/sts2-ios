@@ -256,6 +256,10 @@ public class NProceedButton : NButton
 
 	private IRunState? _runState;
 
+	private Callable _viewportResizeCallable;
+
+	private bool _viewportResizeConnected;
+
 	public static LocString ProceedLoc => new LocString("gameplay_ui", "PROCEED_BUTTON");
 
 	public static LocString SkipLoc => new LocString("gameplay_ui", "CHOOSE_CARD_SKIP_BUTTON");
@@ -277,6 +281,12 @@ public class NProceedButton : NButton
 		_label = GetNode<MegaLabel>("%Label");
 		_voteContainer = GetNode<NMultiplayerVoteContainer>("%MultiplayerVoteContainer");
 		_viewport = GetViewport();
+		_viewportResizeCallable = Callable.From(OnViewportSizeChanged);
+		if (_viewport != null)
+		{
+			_viewport.Connect(Viewport.SignalName.SizeChanged, _viewportResizeCallable);
+			_viewportResizeConnected = true;
+		}
 		base.Position = HidePos;
 		Disable();
 		NGame.Instance.DebugToggleProceedButton += DebugToggleVisibility;
@@ -285,9 +295,22 @@ public class NProceedButton : NButton
 		RunManager.Instance.FlavorSynchronizer.MapPingReceived += OnMapPingReceived;
 	}
 
+	private void OnViewportSizeChanged()
+	{
+		if (_animTween == null || !_animTween.IsRunning())
+		{
+			base.Position = (base.IsEnabled ? ShowPos : HidePos);
+		}
+	}
+
 	public override void _ExitTree()
 	{
 		base._ExitTree();
+		if (_viewportResizeConnected && GodotObject.IsInstanceValid(_viewport))
+		{
+			_viewport.Disconnect(Viewport.SignalName.SizeChanged, _viewportResizeCallable);
+			_viewportResizeConnected = false;
+		}
 		NGame.Instance.DebugToggleProceedButton -= DebugToggleVisibility;
 		RunManager.Instance.MapSelectionSynchronizer.PlayerVoteChanged -= OnPlayerVoteChanged;
 		RunManager.Instance.MapSelectionSynchronizer.PlayerVoteCancelled -= OnPlayerVoteCancelled;

@@ -184,15 +184,24 @@ public class NCapstoneContainer : Control
 		if (!screen.UseSharedBackstop)
 		{
 			_backstop.Modulate = Colors.Transparent;
+			NRun.Instance?.SetRoomOccludedByCapstone(occluded: false);
 		}
 		else if (flag || NOverlayStack.Instance.ScreenCount > 0)
 		{
 			_backstop.Modulate = Colors.White;
+			NRun.Instance?.SetRoomOccludedByCapstone(occluded: true);
 		}
 		else
 		{
 			_backstopFade = CreateTween();
 			_backstopFade.TweenProperty(_backstop, "modulate:a", 1f, 0.5).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
+			_backstopFade.Connect(Tween.SignalName.Finished, Callable.From(delegate
+			{
+				if (CurrentCapstoneScreen != null && CurrentCapstoneScreen.UseSharedBackstop)
+				{
+					NRun.Instance?.SetRoomOccludedByCapstone(occluded: true);
+				}
+			}), 4u);
 		}
 		CurrentCapstoneScreen = screen;
 		if (!GetChildren().Contains((Node)screen))
@@ -222,6 +231,7 @@ public class NCapstoneContainer : Control
 
 	private void CloseInternal()
 	{
+		NRun.Instance?.SetRoomOccludedByCapstone(occluded: false);
 		if (RunManager.Instance.IsSingleplayerOrFakeMultiplayer)
 		{
 			CombatManager.Instance.Unpause();
@@ -251,12 +261,14 @@ public class NCapstoneContainer : Control
 	{
 		_backstopFade?.Kill();
 		_backstop.Modulate = Colors.Transparent;
+		NRun.Instance?.SetRoomOcclusionSuspended(suspended: true);
 	}
 
 	public void EnableBackstopInstantly()
 	{
 		_backstopFade?.Kill();
 		_backstop.Modulate = Colors.White;
+		NRun.Instance?.SetRoomOcclusionSuspended(suspended: false);
 	}
 
 	/// <summary>

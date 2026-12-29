@@ -207,6 +207,90 @@ public class MegaRichTextLabel : RichTextLabel
 
 	private bool _isAutoSizing;
 
+	private readonly struct FittedRichSizeKey : IEquatable<FittedRichSizeKey>
+	{
+		private readonly string _text;
+
+		private readonly ulong _fontId;
+
+		private readonly float _width;
+
+		private readonly float _height;
+
+		private readonly float _lineSpacing;
+
+		private readonly byte _flags;
+
+		private readonly int _min;
+
+		private readonly int _max;
+
+		public FittedRichSizeKey(string text, ulong fontId, Vector2 box, float lineSpacing, bool hBound, bool vBound, int min, int max)
+		{
+			_text = text;
+			_fontId = fontId;
+			_width = Mathf.Round(box.X * 2f) * 0.5f;
+			_height = Mathf.Round(box.Y * 2f) * 0.5f;
+			_lineSpacing = lineSpacing;
+			_flags = (byte)((hBound ? 1 : 0) | (vBound ? 2 : 0));
+			_min = min;
+			_max = max;
+		}
+
+		public bool Equals(FittedRichSizeKey other)
+		{
+			return _fontId == other._fontId && _flags == other._flags && _min == other._min && _max == other._max && _width.Equals(other._width) && _height.Equals(other._height) && _lineSpacing.Equals(other._lineSpacing) && string.Equals(_text, other._text, StringComparison.Ordinal);
+		}
+
+		public override bool Equals(object? obj)
+		{
+			return obj is FittedRichSizeKey other && Equals(other);
+		}
+
+		public override int GetHashCode()
+		{
+			return HashCode.Combine(_text, _fontId, _width, _height, _lineSpacing, _flags, _min, _max);
+		}
+	}
+
+	private const int _fittedSizeGenerationCapacity = 512;
+
+	private static System.Collections.Generic.Dictionary<FittedRichSizeKey, int> _fittedSizesHot = new System.Collections.Generic.Dictionary<FittedRichSizeKey, int>(_fittedSizeGenerationCapacity);
+
+	private static System.Collections.Generic.Dictionary<FittedRichSizeKey, int> _fittedSizesCold = new System.Collections.Generic.Dictionary<FittedRichSizeKey, int>(_fittedSizeGenerationCapacity);
+
+	public static void ClearFittedSizeCache()
+	{
+		_fittedSizesHot.Clear();
+		_fittedSizesCold.Clear();
+	}
+
+	private static bool TryGetCachedFontSize(in FittedRichSizeKey key, out int size)
+	{
+		if (_fittedSizesHot.TryGetValue(key, out size))
+		{
+			return true;
+		}
+		if (_fittedSizesCold.TryGetValue(key, out size))
+		{
+			StoreCachedFontSize(in key, size);
+			return true;
+		}
+		return false;
+	}
+
+	private static void StoreCachedFontSize(in FittedRichSizeKey key, int size)
+	{
+		if (_fittedSizesHot.Count >= _fittedSizeGenerationCapacity)
+		{
+			System.Collections.Generic.Dictionary<FittedRichSizeKey, int> recycle = _fittedSizesCold;
+			recycle.Clear();
+			_fittedSizesCold = _fittedSizesHot;
+			_fittedSizesHot = recycle;
+		}
+		_fittedSizesHot[key] = size;
+	}
+
 	[Export(PropertyHint.None, "")]
 	public bool AutoSizeEnabled
 	{
@@ -410,12 +494,94 @@ public class MegaRichTextLabel : RichTextLabel
 	{
 		if (!(base.Text == text))
 		{
-			base.Text = text;
 			InstallEffectsIfNeeded();
+			if (AutoSizeEnabled && IsNodeReady())
+			{
+				Vector2 rectSize = GetRect().Size;
+				if (rectSize.X > 1f && rectSize.Y > 1f)
+				{
+					// Pre-fit and apply font size overrides BEFORE setting base.Text so Godot's C++ RichTextLabel
+					// parses and shapes the BBCode once at the final target size instead of twice.
+					int fitted = ComputeFittedFontSize(text, rectSize);
+					if (fitted > 0)
+					{
+						ApplyFontSizeOverridesOnly(fitted);
+						_lastAdjustedSize = base.Size;
+						_needsResize = false;
+						base.Text = text;
+						return;
+					}
+				}
+			}
+			base.Text = text;
 			if (AutoSizeEnabled)
 			{
 				_needsResize = true;
 				CallDeferred("AdjustFontSize");
+			}
+		}
+	}
+
+	private int ComputeFittedFontSize(string text, Vector2 size)
+	{
+		TextParagraph? cachedParagraph = _cachedParagraph;
+		if (cachedParagraph == null || string.IsNullOrEmpty(text))
+		{
+			return MaxFontSize;
+		}
+		Font? themeFont = GetThemeFont(ThemeConstants.RichTextLabel.NormalFont, "RichTextLabel");
+		if (themeFont == null)
+		{
+			return 0;
+		}
+		float lineSpacing = GetThemeConstant(ThemeConstants.RichTextLabel.LineSpacing, "RichTextLabel");
+		FittedRichSizeKey key = new FittedRichSizeKey(text, themeFont.GetInstanceId(), size, lineSpacing, _isHorizontallyBound, _isVerticallyBound, MinFontSize, MaxFontSize);
+		if (TryGetCachedFontSize(in key, out int cached))
+		{
+			return cached;
+		}
+		List<BbcodeObject> objs = MegaLabelHelper.ParseBbcode(text);
+		if (!MegaLabelHelper.IsTooBig(cachedParagraph, objs, themeFont, MaxFontSize, lineSpacing, size, _isHorizontallyBound, _isVerticallyBound))
+		{
+			StoreCachedFontSize(in key, MaxFontSize);
+			return MaxFontSize;
+		}
+		if (_lastSetSize >= MinFontSize && _lastSetSize < MaxFontSize && !MegaLabelHelper.IsTooBig(cachedParagraph, objs, themeFont, _lastSetSize, lineSpacing, size, _isHorizontallyBound, _isVerticallyBound) && MegaLabelHelper.IsTooBig(cachedParagraph, objs, themeFont, _lastSetSize + 1, lineSpacing, size, _isHorizontallyBound, _isVerticallyBound))
+		{
+			StoreCachedFontSize(in key, _lastSetSize);
+			return _lastSetSize;
+		}
+		int low = MinFontSize;
+		int high = MaxFontSize;
+		while (high >= low)
+		{
+			int mid = low + (high - low) / 2;
+			if (MegaLabelHelper.IsTooBig(cachedParagraph, objs, themeFont, mid, lineSpacing, size, _isHorizontallyBound, _isVerticallyBound))
+			{
+				high = mid - 1;
+			}
+			else
+			{
+				low = mid + 1;
+			}
+		}
+		int result = Math.Max(MinFontSize, Math.Min(low, high));
+		StoreCachedFontSize(in key, result);
+		return result;
+	}
+
+	private void ApplyFontSizeOverridesOnly(int size)
+	{
+		if (_lastSetSize != size)
+		{
+			_lastSetSize = size;
+			AddThemeFontSizeOverride(ThemeConstants.RichTextLabel.NormalFontSize, size);
+			if (base.BbcodeEnabled)
+			{
+				AddThemeFontSizeOverride(ThemeConstants.RichTextLabel.BoldFontSize, size);
+				AddThemeFontSizeOverride(ThemeConstants.RichTextLabel.BoldItalicsFontSize, size);
+				AddThemeFontSizeOverride(ThemeConstants.RichTextLabel.ItalicsFontSize, size);
+				AddThemeFontSizeOverride(ThemeConstants.RichTextLabel.MonoFontSize, size);
 			}
 		}
 	}
@@ -430,37 +596,18 @@ public class MegaRichTextLabel : RichTextLabel
 		_isAutoSizing = true;
 		try
 		{
-			_needsResize = true;
+			_needsResize = false;
 			_lastAdjustedSize = base.Size;
-			Font themeFont = GetThemeFont(ThemeConstants.RichTextLabel.NormalFont, "RichTextLabel");
-			float lineSpacing = GetThemeConstant(ThemeConstants.RichTextLabel.LineSpacing, "RichTextLabel");
 			Vector2 size = GetRect().Size;
-			List<BbcodeObject> objs = MegaLabelHelper.ParseBbcode(Text);
-			if (!MegaLabelHelper.IsTooBig(cachedParagraph, objs, themeFont, MaxFontSize, lineSpacing, size, _isHorizontallyBound, _isVerticallyBound))
+			if (size.X <= 1f || size.Y <= 1f)
 			{
-				SetFontSize(MaxFontSize);
 				return;
 			}
-			if (_lastSetSize >= MinFontSize && _lastSetSize < MaxFontSize && !MegaLabelHelper.IsTooBig(cachedParagraph, objs, themeFont, _lastSetSize, lineSpacing, size, _isHorizontallyBound, _isVerticallyBound) && MegaLabelHelper.IsTooBig(cachedParagraph, objs, themeFont, _lastSetSize + 1, lineSpacing, size, _isHorizontallyBound, _isVerticallyBound))
+			int fitted = ComputeFittedFontSize(Text, size);
+			if (fitted > 0)
 			{
-				SetFontSize(_lastSetSize);
-				return;
+				SetFontSize(fitted);
 			}
-			int num = MinFontSize;
-			int num2 = MaxFontSize;
-			while (num2 >= num)
-			{
-				int num3 = num + (num2 - num) / 2;
-				if (MegaLabelHelper.IsTooBig(cachedParagraph, objs, themeFont, num3, lineSpacing, size, _isHorizontallyBound, _isVerticallyBound))
-				{
-					num2 = num3 - 1;
-				}
-				else
-				{
-					num = num3 + 1;
-				}
-			}
-			SetFontSize(Math.Min(num, num2));
 		}
 		finally
 		{

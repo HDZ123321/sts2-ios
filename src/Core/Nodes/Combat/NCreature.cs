@@ -667,6 +667,14 @@ public class NCreature : Control
 		IntentContainer.Position = boundsContainer.GetNode<Marker2D>("IntentPos").Position - IntentContainer.Size * 0.5f;
 		IntentContainer.Position = new Vector2(IntentContainer.Position.X, IntentContainer.Position.Y * Visuals.Scale.X);
 		_stateDisplay.SetCreatureBounds(Hitbox);
+		if (MobileDevice.IsTouchOnly && size.X > 0f && size.Y > 0f)
+		{
+			float minWidth = Mathf.Max(size.X, 140f);
+			float minHeight = Mathf.Max(size.Y, 180f);
+			Vector2 growOffset = new Vector2(minWidth - size.X, minHeight - size.Y) * 0.5f;
+			Hitbox.Size = new Vector2(minWidth, minHeight);
+			Hitbox.GlobalPosition = base.GlobalPosition + vector - growOffset;
+		}
 	}
 
 	public void UpdateNavigation()

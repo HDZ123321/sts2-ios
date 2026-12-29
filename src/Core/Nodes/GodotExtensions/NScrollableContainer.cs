@@ -216,11 +216,13 @@ public class NScrollableContainer : Control
 
 	private float _pendingMouseDeltaY;
 
-	private const float _flingFriction = 4.5f;
+	private const float _flingFriction = 3.6f;
 
 	private const float _minFlingVelocity = 120f;
 
 	private const float _maxFlingVelocity = 6000f;
+
+	private const float _catchStopSuppressVelocity = 180f;
 
 	private const ulong _dragSampleMaxAgeMsec = 100;
 
@@ -399,6 +401,10 @@ public class NScrollableContainer : Control
 				_isDragging = inputEventMouseButton.Pressed;
 				if (inputEventMouseButton.Pressed)
 				{
+					if (Mathf.Abs(_flingVelocityY) >= _catchStopSuppressVelocity)
+					{
+						MegaCrit.Sts2.Core.Touch.TouchInputAdapter.SuppressCurrentLeftRelease();
+					}
 					_startDragPosY = _content.Position.Y - _paddingTop;
 					_targetDragPosY = _startDragPosY;
 					_flingVelocityY = 0f;

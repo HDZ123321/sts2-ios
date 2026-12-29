@@ -69,6 +69,8 @@ public class NRadialBlurVfx : BackBufferCopy
 
 	private static readonly StringName _blurCenterx = new StringName("blur_center:x");
 
+	private static readonly StringName _samplingCount = new StringName("sampling_count");
+
 	private ShaderMaterial _blurShader;
 
 	private VfxPosition _vfxPosition;
@@ -81,6 +83,11 @@ public class NRadialBlurVfx : BackBufferCopy
 	{
 		_rect = GetNode<Control>("Rect");
 		_blurShader = (ShaderMaterial)_rect.GetMaterial();
+		if (MobileDevice.IsMobile && _blurShader != null)
+		{
+			MobileRenderOptimizer.OptimizeShaderMaterial(_blurShader);
+			_blurShader.SetShaderParameter(_samplingCount, 6);
+		}
 	}
 
 	public void Activate(VfxPosition vfxPosition = VfxPosition.Center)

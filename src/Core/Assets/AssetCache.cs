@@ -14,6 +14,8 @@ public class AssetCache
 {
 	private readonly ConcurrentDictionary<string, Resource> _cache = new ConcurrentDictionary<string, Resource>();
 
+	private readonly ConcurrentDictionary<string, AtlasTexture> _atlasTextureCache = new ConcurrentDictionary<string, AtlasTexture>();
+
 	private readonly HashSet<string> _missedCacheAssets = new HashSet<string>();
 
 	private readonly HashSet<string> _failedAssets = new HashSet<string>();
@@ -30,6 +32,14 @@ public class AssetCache
 	/// </summary>
 	private Resource GetAsset(string path)
 	{
+		if (_atlasTextureCache.TryGetValue(path, out AtlasTexture? cachedAtlas))
+		{
+			if (GodotObject.IsInstanceValid(cachedAtlas))
+			{
+				return cachedAtlas;
+			}
+			_atlasTextureCache.TryRemove(path, out _);
+		}
 		if (_cache.TryGetValue(path, out Resource value))
 		{
 			if (GodotObject.IsInstanceValid(value))
@@ -55,9 +65,10 @@ public class AssetCache
 		}
 		Resource resource = ResourceLoader.Load<Resource>(path, null, ResourceLoader.CacheMode.Reuse);
 		CancelPendingDispose(resource);
-		if (resource is AtlasTexture)
+		if (resource is AtlasTexture atlasTexture)
 		{
-			return resource;
+			_atlasTextureCache[path] = atlasTexture;
+			return atlasTexture;
 		}
 		_missedCacheAssets.Add(path);
 		Log.Warn("Asset not cached: " + path);
@@ -209,6 +220,47 @@ public class AssetCache
 	public Texture2D GetTexture2D(string path)
 	{
 		return (Texture2D)GetAsset(path);
+	}
+
+	/// <summary>
+	/// Fast O(1) lookup for model icons/portraits that were previously calling <c>ResourceLoader.Load</c>
+	/// directly on every property access without hitting <see cref="_atlasTextureCache" /> or <see cref="_cache" />.
+	/// </summary>
+	public Texture2D? GetOrLoadTexture2D(string? path)
+	{
+		if (string.IsNullOrEmpty(path))
+		{
+			return null;
+		}
+		if (_atlasTextureCache.TryGetValue(path, out AtlasTexture? cachedAtlas))
+		{
+			if (GodotObject.IsInstanceValid(cachedAtlas))
+			{
+				return cachedAtlas;
+			}
+			_atlasTextureCache.TryRemove(path, out _);
+		}
+		if (_cache.TryGetValue(path, out Resource? cachedRes))
+		{
+			if (GodotObject.IsInstanceValid(cachedRes) && cachedRes is Texture2D tex)
+			{
+				return tex;
+			}
+		}
+		Texture2D? loaded = ResourceLoader.Load<Texture2D>(path, null, ResourceLoader.CacheMode.Reuse);
+		if (loaded != null)
+		{
+			CancelPendingDispose(loaded);
+			if (loaded is AtlasTexture atlas)
+			{
+				_atlasTextureCache[path] = atlas;
+			}
+			else
+			{
+				_cache[path] = loaded;
+			}
+		}
+		return loaded;
 	}
 
 	public Material GetMaterial(string path)

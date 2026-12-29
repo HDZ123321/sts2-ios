@@ -89,9 +89,24 @@ public class DivinityEyeSpawner : Node2D
 
 	private bool _stopping;
 
+	private static CanvasItemMaterial? s_sharedAdditiveMat;
+
+	private static AtlasTexture[]? s_sharedFrames;
+
+	private static Texture2D? s_sharedAtlasSource;
+
+	private readonly Stack<Sprite2D> _spritePool = new Stack<Sprite2D>(16);
+
 	public void StopSpawning()
 	{
 		_stopping = true;
+	}
+
+	public void ResumeSpawning()
+	{
+		_stopping = false;
+		Visible = true;
+		SetProcess(enable: true);
 	}
 
 	public override void _Ready()
@@ -100,10 +115,14 @@ public class DivinityEyeSpawner : Node2D
 		base.Position *= _s;
 		_rng = new RandomNumberGenerator();
 		_rng.Randomize();
-		_mat = new CanvasItemMaterial
+		if (s_sharedAdditiveMat == null || !GodotObject.IsInstanceValid(s_sharedAdditiveMat))
 		{
-			BlendMode = CanvasItemMaterial.BlendModeEnum.Add
-		};
+			s_sharedAdditiveMat = new CanvasItemMaterial
+			{
+				BlendMode = CanvasItemMaterial.BlendModeEnum.Add
+			};
+		}
+		_mat = s_sharedAdditiveMat;
 		if (!EnsureFrames())
 		{
 			QueueFree();
@@ -122,6 +141,12 @@ public class DivinityEyeSpawner : Node2D
 		{
 			return true;
 		}
+		if (s_sharedFrames != null && s_sharedAtlasSource != null && GodotObject.IsInstanceValid(s_sharedAtlasSource))
+		{
+			_atlasSource = s_sharedAtlasSource;
+			_frames = s_sharedFrames;
+			return true;
+		}
 		if (!StanceVfx.TryGetTexture("res://Watcher/images/vfx/eye_anim.png", ref _atlasSource))
 		{
 			return false;
@@ -135,6 +160,8 @@ public class DivinityEyeSpawner : Node2D
 				Region = new Rect2(i * 64, 0f, 64f, 64f)
 			};
 		}
+		s_sharedAtlasSource = _atlasSource;
+		s_sharedFrames = _frames;
 		return true;
 	}
 
@@ -152,7 +179,8 @@ public class DivinityEyeSpawner : Node2D
 		}
 		else if (_eyes.Count == 0)
 		{
-			QueueFree();
+			Visible = false;
+			SetProcess(enable: false);
 			return;
 		}
 		if (!EnsureFrames())
@@ -168,7 +196,8 @@ public class DivinityEyeSpawner : Node2D
 			{
 				if (GodotObject.IsInstanceValid(value.Sprite))
 				{
-					value.Sprite.QueueFree();
+					value.Sprite.Visible = false;
+					_spritePool.Push(value.Sprite);
 				}
 				_eyes.RemoveAt(num2);
 			}
@@ -262,9 +291,20 @@ public class DivinityEyeSpawner : Node2D
 			StopSpawning();
 			return;
 		}
-		Sprite2D sprite2D = new Sprite2D();
-		sprite2D.Texture = _frames[0];
-		sprite2D.Material = _mat;
+		Sprite2D sprite2D;
+		bool fromPool = _spritePool.Count > 0;
+		if (fromPool)
+		{
+			sprite2D = _spritePool.Pop();
+			sprite2D.Visible = true;
+			sprite2D.Texture = _frames[0];
+		}
+		else
+		{
+			sprite2D = new Sprite2D();
+			sprite2D.Texture = _frames[0];
+			sprite2D.Material = _mat;
+		}
 		float num = _rng.RandfRange(1.25f, 1.88f) * _s;
 		sprite2D.Scale = new Vector2(num, num);
 		float num2 = _rng.RandfRange(-150f, 150f) * _s;
@@ -282,7 +322,10 @@ public class DivinityEyeSpawner : Node2D
 		Color modulate = new Color(r, g, b, 0f);
 		sprite2D.Modulate = modulate;
 		sprite2D.ZIndex = ((!(_rng.Randf() < 0.5f)) ? 1 : (-1));
-		AddChild(sprite2D, forceReadableName: false, InternalMode.Disabled);
+		if (!fromPool)
+		{
+			AddChild(sprite2D, forceReadableName: false, InternalMode.Disabled);
+		}
 		float lifetime = num / _s + 0.8f;
 		_eyes.Add(new EyeData
 		{

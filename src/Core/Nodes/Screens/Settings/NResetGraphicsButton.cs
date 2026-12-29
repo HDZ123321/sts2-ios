@@ -90,6 +90,7 @@ public class NResetGraphicsButton : NSettingsButton
 		NGame.Instance.ApplyMsaa();
 		if (MobileDevice.IsMobile)
 		{
+			MobileGraphicsProfile.SetDesignCanvasRendering(enable: false);
 			MobileGraphicsProfile.ApplyRenderScale(GetTree().Root);
 			NGame.Instance.ApplyFontOversampling();
 		}

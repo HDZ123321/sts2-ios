@@ -1,12 +1,15 @@
 using Godot;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Saves.Migrations;
+using MegaCrit.Sts2.Core.Settings;
 
 namespace MegaCrit.Sts2.Core.Saves.Managers;
 
 public class PrefsSaveManager
 {
 	public const string fileName = "prefs.save";
+
+	private const string _mobileLongPressMigrationMarker = "user://mobile_prefs_longpress_fix_v1.txt";
 
 	private readonly ISaveStore _saveStore;
 
@@ -53,21 +56,58 @@ public class PrefsSaveManager
 		else
 		{
 			Prefs = readSaveResult.SaveData;
+			MigrateLegacyMobilePrefsOnce(Prefs);
 		}
 		IsLoaded = true;
 		return readSaveResult;
 	}
 
 	/// <summary>
-	/// A fresh prefs file is written with desktop defaults. On a touch-only device long press has
-	/// to start on, otherwise there is no way to right-click until the player finds the toggle.
-	/// Only applied to new saves: an existing file already records the player's own choice.
+	/// Tunes fresh preference saves for mobile ergonomics: keep End Turn on single-tap response,
+	/// enable Fast Mode animations by default, and soften phone screen shake.
 	/// </summary>
 	private static void ApplyPlatformDefaults(PrefsSave prefs)
 	{
 		if (MobileDevice.IsTouchOnly)
 		{
-			prefs.IsLongPressEnabled = true;
+			prefs.IsLongPressEnabled = false;
+			prefs.FastMode = FastModeType.Fast;
+			if (MobileDevice.IsPhone)
+			{
+				prefs.ScreenShakeOptionIndex = 1;
+			}
+		}
+	}
+
+	/// <summary>
+	/// Earlier builds mistakenly forced <see cref="P:MegaCrit.Sts2.Core.Saves.PrefsSave.IsLongPressEnabled" />
+	/// to true on touch devices, breaking single-tap End Turn. Reset it once so existing installs recover
+	/// while still respecting any subsequent manual toggle by the player.
+	/// </summary>
+	private void MigrateLegacyMobilePrefsOnce(PrefsSave prefs)
+	{
+		if (!MobileDevice.IsTouchOnly || prefs == null)
+		{
+			return;
+		}
+		try
+		{
+			if (FileAccess.FileExists(_mobileLongPressMigrationMarker))
+			{
+				return;
+			}
+			using (FileAccess marker = FileAccess.Open(_mobileLongPressMigrationMarker, FileAccess.ModeFlags.Write))
+			{
+				marker?.StoreLine("v1");
+			}
+			if (prefs.IsLongPressEnabled)
+			{
+				prefs.IsLongPressEnabled = false;
+				SavePrefs();
+			}
+		}
+		catch
+		{
 		}
 	}
 }

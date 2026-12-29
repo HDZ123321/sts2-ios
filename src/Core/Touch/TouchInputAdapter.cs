@@ -4,6 +4,7 @@ using System.ComponentModel;
 using Godot;
 using Godot.Bridge;
 using Godot.NativeInterop;
+using MegaCrit.Sts2.Core.Helpers;
 
 namespace MegaCrit.Sts2.Core.Touch;
 
@@ -41,8 +42,8 @@ public partial class TouchInputAdapter : Node
 	{
 	}
 
-	private const float LongPressSeconds = 0.55f;
-	private const float LongPressMoveTolerance = 14.0f;
+	private const float LongPressSeconds = 0.42f;
+	private const float LongPressMoveTolerance = 16.0f;
 	// Two fingers tapping the screen is the only gesture that reaches ui_cancel on iOS, and
 	// 0.60s measured from the first finger landing is what thumbs actually need: they land and
 	// lift far slower than a key press, and anything tighter made the gesture feel like it had
@@ -56,6 +57,7 @@ public partial class TouchInputAdapter : Node
 
 	private static readonly Dictionary<int, TouchPoint> _points = new Dictionary<int, TouchPoint>();
 
+	private static TouchInputAdapter? _instance;
 	private static bool _autoloadActive;
 	private static bool _longPressFired;
 	private static double _firstTouchAt;
@@ -64,6 +66,7 @@ public partial class TouchInputAdapter : Node
 	private static bool _twoFingerMoved;
 	private static bool _suppressNextLeftRelease;
 	private static ulong _suppressLeftReleaseExpiresMs;
+	private static ulong _suppressedConsumedFrame = ulong.MaxValue;
 
 	public static bool IsAutoloadActive => _autoloadActive;
 
@@ -89,8 +92,10 @@ public partial class TouchInputAdapter : Node
 	{
 		// 触摸事件必须能在 _Input 里看到，即使游戏暂停或界面吞事件。
 		ProcessMode = ProcessModeEnum.Always;
+		_instance = this;
 		_autoloadActive = true;
 		ClearAllTouches();
+		SetProcess(enable: false);
 		try
 		{
 			MegaCrit.Sts2.Core.Audio.AudioExtensionProbe.RunOnce();
@@ -102,6 +107,10 @@ public partial class TouchInputAdapter : Node
 
 	public override void _ExitTree()
 	{
+		if (_instance == this)
+		{
+			_instance = null;
+		}
 		_autoloadActive = false;
 		ClearAllTouches();
 		base._ExitTree();
@@ -157,18 +166,41 @@ public partial class TouchInputAdapter : Node
 	/// </summary>
 	internal static bool ConsumeSuppressedLeftRelease()
 	{
+		ulong currentFrame = Engine.GetProcessFrames();
+		if (currentFrame == _suppressedConsumedFrame)
+		{
+			return true;
+		}
 		if (!_suppressNextLeftRelease)
 		{
 			return false;
 		}
 		_suppressNextLeftRelease = false;
-		return Time.GetTicksMsec() <= _suppressLeftReleaseExpiresMs;
+		if (Time.GetTicksMsec() <= _suppressLeftReleaseExpiresMs)
+		{
+			_suppressedConsumedFrame = currentFrame;
+			return true;
+		}
+		return false;
+	}
+
+	internal static void SuppressCurrentLeftRelease()
+	{
+		ArmLeftReleaseSuppression();
 	}
 
 	private static void ArmLeftReleaseSuppression()
 	{
 		_suppressNextLeftRelease = true;
 		_suppressLeftReleaseExpiresMs = Time.GetTicksMsec() + LeftReleaseSuppressWindowMs;
+	}
+
+	private static void SetAdapterProcessEnabled(bool enabled)
+	{
+		if (_instance != null && GodotObject.IsInstanceValid(_instance))
+		{
+			_instance.SetProcess(enabled);
+		}
 	}
 
 	private static void HandleNotification(int what)
@@ -185,6 +217,7 @@ public partial class TouchInputAdapter : Node
 	{
 		_points.Clear();
 		ResetGestureState();
+		SetAdapterProcessEnabled(enabled: false);
 	}
 
 	private static void ProcessTouchInput(InputEvent inputEvent)
@@ -242,6 +275,7 @@ public partial class TouchInputAdapter : Node
 
 			_longPressFired = true;
 			ArmLeftReleaseSuppression();
+			MobileHaptics.Medium();
 			EmitRightClick(viewport, point.Position, pressed: true);
 			EmitRightClick(viewport, point.Position, pressed: false);
 			return;
@@ -263,6 +297,7 @@ public partial class TouchInputAdapter : Node
 				_twoFingerMoved = false;
 				_suppressNextLeftRelease = false;
 				_points[touch.Index] = new TouchPoint(touch.Position, touch.Position, now, now, moved: false);
+				SetAdapterProcessEnabled(enabled: true);
 				return;
 			}
 
@@ -271,6 +306,9 @@ public partial class TouchInputAdapter : Node
 			if (!alreadyTracked)
 			{
 				_maxConcurrentTouches = Math.Max(_maxConcurrentTouches, _points.Count);
+				// Any multi-finger touch must suppress the emulated primary-finger left release
+				// even if finger 0 lifts a few milliseconds before finger 1 completes ui_cancel.
+				ArmLeftReleaseSuppression();
 				if (_points.Count == 2 && _maxConcurrentTouches == 2)
 				{
 					_twoFingerTapCandidate = true;
@@ -284,6 +322,10 @@ public partial class TouchInputAdapter : Node
 		}
 
 		bool hadPoint = _points.Remove(touch.Index);
+		if (_points.Count == 0)
+		{
+			SetAdapterProcessEnabled(enabled: false);
+		}
 
 		// 长按已经触发过右键，抬起时不再做别的判断。
 		if (_longPressFired)
@@ -305,6 +347,7 @@ public partial class TouchInputAdapter : Node
 			if (twoFingerTap)
 			{
 				ArmLeftReleaseSuppression();
+				MobileHaptics.Light();
 				EmitAction("ui_cancel");
 			}
 

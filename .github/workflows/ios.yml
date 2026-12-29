@@ -147,7 +147,7 @@ jobs:
             -r ios-arm64 \
             -p:GodotTargetPlatform=ios \
             -p:PublishAot=true \
-            -p:StripSymbols=false \
+            -p:StripSymbols=true \
             -p:TrimmerSingleWarn=false \
             -o "$PWD/out-ios-arm64"
 
@@ -377,6 +377,25 @@ jobs:
           assert size > 1000000, 'RegentFemArt.pck looks truncated: %d bytes' % size
           print('RegentFemArt.pck ok: %d bytes' % size)
           PY
+          if [ -d "out-ios-arm64/sts2.dylib.dSYM" ]; then
+            mkdir -p "build/sts2.xcarchive/dSYMs"
+            cp -R "out-ios-arm64/sts2.dylib.dSYM" "build/sts2.xcarchive/dSYMs/"
+          fi
+          cat > "$APP/override.cfg" <<'CFG'
+          config_version=5
+
+          [application]
+          run/flush_stdout_on_print=false
+
+          [debug]
+          file_logging/enable_file_logging=false
+          settings/gdscript/always_track_call_stacks=false
+
+          [rendering]
+          rendering_device/driver.ios="metal"
+          CFG
+          head -n 1 "$APP/override.cfg" | grep -qx 'config_version=5'
+          ls -lh "$APP/override.cfg"
 
       - name: Build and embed the Dynamic Island widget extension
         run: |
@@ -439,10 +458,11 @@ jobs:
 
       - name: Sanity check IPA
         run: |
-          unzip -l build/sts2-unsigned.ipa | grep -E 'Payload/sts2.app/(sts2|sts2.pck|Watcher.pck|RegentArt.pck|RegentFemArt.pck|release_info.json|Frameworks/)' || true
+          unzip -l build/sts2-unsigned.ipa | grep -E 'Payload/sts2.app/(sts2|sts2.pck|override.cfg|Watcher.pck|RegentArt.pck|RegentFemArt.pck|release_info.json|Frameworks/)' || true
           unzip -l build/sts2-unsigned.ipa | grep -E 'Payload/sts2.app/PlugIns/Sts2Island.appex/(Sts2Island|Info.plist)'
           test -f build/Payload/sts2.app/sts2
           test -f build/Payload/sts2.app/sts2.pck
+          test -f build/Payload/sts2.app/override.cfg
           test -f build/Payload/sts2.app/Watcher.pck
           test -f build/Payload/sts2.app/RegentArt.pck
           test -f build/Payload/sts2.app/RegentFemArt.pck

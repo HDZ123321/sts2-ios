@@ -34,13 +34,17 @@ void godot_apple_embedded_plugins_initialize();
 void godot_apple_embedded_plugins_deinitialize();
 // Exported Plugins
 
-// sts2: the Dynamic Island Live Activity bridge (sts2/island/*.swift). Started from the
-// Sts2IslandBootstrap +load too, so this is only a second, later trigger; both are idempotent.
+// sts2: the Dynamic Island Live Activity bridge (sts2/island/*.swift) and native iOS haptics /
+// edge-gesture deferral hooks (sts2/island/Sts2IslandBootstrap.m).
 extern "C" void sts2_island_bootstrap(void);
+extern "C" void sts2_ios_haptic(int kind);
 
 // Use Plugins
 void godot_apple_embedded_plugins_initialize() {
 	sts2_island_bootstrap();
+	// Retain sts2_ios_haptic against dead-stripping so C# NativeAOT can resolve it via dlsym(RTLD_DEFAULT).
+	volatile void *keep_haptic_symbol = (void *)&sts2_ios_haptic;
+	(void)keep_haptic_symbol;
 }
 
 void godot_apple_embedded_plugins_deinitialize() {

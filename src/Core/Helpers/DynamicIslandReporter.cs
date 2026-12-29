@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Threading;
 using Godot;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Players;
@@ -49,6 +50,12 @@ public static class DynamicIslandReporter
 	private static ulong _nextPollMs;
 
 	private static string _lastPayload = string.Empty;
+
+	private static readonly object _asyncWriteLock = new object();
+
+	private static string? _queuedAsyncPayload;
+
+	private static bool _asyncWriterActive;
 
 	/// <summary>
 	/// Starts the one-second poll. Safe to call more than once, and does nothing off mobile.
@@ -101,16 +108,16 @@ public static class DynamicIslandReporter
 
 	private static void Publish()
 	{
-		// Only write disk when run state actually changed: avoids per-second synchronous main-thread
-		// file I/O and prevents Swift from pushing identical 3 KB ActivityKit IPC updates every second.
+		// Only write disk when run state actually changed, and hand the atomic rename off to a
+		// background worker so combat HP/gold updates never block the render thread on APFS metadata locks.
 		Build();
 		string text = Payload.ToString();
 		if (text == _lastPayload)
 		{
 			return;
 		}
-		WriteAtomic(StatePath(), text);
 		_lastPayload = text;
+		EnqueueAtomicWrite(StatePath(), text);
 	}
 
 	/// <summary>
@@ -136,6 +143,43 @@ public static class DynamicIslandReporter
 		{
 			Disable(ex);
 		}
+	}
+
+	private static void EnqueueAtomicWrite(string path, string text)
+	{
+		lock (_asyncWriteLock)
+		{
+			_queuedAsyncPayload = text;
+			if (_asyncWriterActive)
+			{
+				return;
+			}
+			_asyncWriterActive = true;
+		}
+		ThreadPool.QueueUserWorkItem(delegate
+		{
+			while (true)
+			{
+				string? payload;
+				lock (_asyncWriteLock)
+				{
+					payload = _queuedAsyncPayload;
+					_queuedAsyncPayload = null;
+					if (payload == null)
+					{
+						_asyncWriterActive = false;
+						return;
+					}
+				}
+				try
+				{
+					WriteAtomic(path, payload);
+				}
+				catch
+				{
+				}
+			}
+		});
 	}
 
 	private static void WriteAtomic(string path, string text)

@@ -110,7 +110,7 @@ public abstract class PowerModel : AbstractModel
 
 	public string IconPath => PackedIconPath;
 
-	public Texture2D Icon => ResourceLoader.Load<Texture2D>(PackedIconPath, null, ResourceLoader.CacheMode.Reuse);
+	public Texture2D Icon => PreloadManager.Cache.GetOrLoadTexture2D(PackedIconPath);
 
 	public Texture2D BigIcon => PreloadManager.Cache.GetTexture2D(ResolvedBigIconPath);
 

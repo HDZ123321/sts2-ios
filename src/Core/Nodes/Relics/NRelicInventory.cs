@@ -181,25 +181,79 @@ public class NRelicInventory : FlowContainer
 		}
 	}
 
+	private float _originalWidth;
+
+	private Callable _safeAreaChangedCallable;
+
+	private bool _safeAreaConnected;
+
 	public override void _Ready()
 	{
 		_originalPos = base.Position;
+		_originalWidth = base.Size.X;
+		_safeAreaChangedCallable = Callable.From(ApplyMobileSafeArea);
 		Connect(Control.SignalName.FocusEntered, Callable.From(delegate
 		{
-			_relicNodes[0].TryGrabFocus();
+			if (_relicNodes.Count > 0)
+			{
+				_relicNodes[0].TryGrabFocus();
+			}
 		}));
+		ApplyMobileSafeArea();
 	}
 
 	public override void _EnterTree()
 	{
 		base._EnterTree();
 		ConnectPlayerEvents();
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile && !_safeAreaConnected)
+		{
+			Window? root = GetTree()?.Root;
+			if (root != null)
+			{
+				if (_safeAreaChangedCallable.Target == null)
+				{
+					_safeAreaChangedCallable = Callable.From(ApplyMobileSafeArea);
+				}
+				root.Connect(Viewport.SignalName.SizeChanged, _safeAreaChangedCallable);
+				_safeAreaConnected = true;
+			}
+		}
 	}
 
 	public override void _ExitTree()
 	{
 		base._ExitTree();
 		DisconnectPlayerEvents();
+		if (_safeAreaConnected)
+		{
+			_safeAreaConnected = false;
+			Window? root = GetTree()?.Root;
+			if (root != null && root.IsConnected(Viewport.SignalName.SizeChanged, _safeAreaChangedCallable))
+			{
+				root.Disconnect(Viewport.SignalName.SizeChanged, _safeAreaChangedCallable);
+			}
+		}
+	}
+
+	private void ApplyMobileSafeArea()
+	{
+		if (!MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile || NGame.Instance == null)
+		{
+			return;
+		}
+		Rect2 safe = NGame.Instance.SafeAreaRect;
+		if (safe.Size.X <= 0f)
+		{
+			return;
+		}
+		float safeX = Mathf.Max(_originalPos.X, safe.Position.X + 16f);
+		base.Position = new Vector2(safeX, base.Position.Y);
+		if (_originalWidth > 0f)
+		{
+			float maxAllowedWidth = Mathf.Max(240f, safe.End.X - safeX - 16f);
+			base.Size = new Vector2(Mathf.Min(_originalWidth, maxAllowedWidth), base.Size.Y);
+		}
 	}
 
 	public void Initialize(RunState runState)
@@ -374,6 +428,10 @@ public class NRelicInventory : FlowContainer
 	/// </summary>
 	public Vector2 GetDefaultPosition()
 	{
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile && NGame.Instance != null && NGame.Instance.SafeAreaRect.Size.X > 0f)
+		{
+			return new Vector2(Mathf.Max(_originalPos.X, NGame.Instance.SafeAreaRect.Position.X + 16f), _originalPos.Y);
+		}
 		return _originalPos;
 	}
 

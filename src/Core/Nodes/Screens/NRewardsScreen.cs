@@ -275,6 +275,10 @@ public class NRewardsScreen : Control, IOverlayScreen, IScreenContext
 
 	private Vector2 _targetDragPos;
 
+	private bool _isDragging;
+
+	private MegaCrit.Sts2.Core.Nodes.GodotExtensions.TouchScrollInertia _scrollInertia;
+
 	private bool _scrollbarPressed;
 
 	private Tween? _fadeTween;
@@ -683,7 +687,46 @@ public class NRewardsScreen : Control, IOverlayScreen, IScreenContext
 	{
 		if (IsVisibleInTree() && CanScroll)
 		{
+			ProcessMouseEvent(inputEvent);
 			ProcessScrollEvent(inputEvent);
+		}
+	}
+
+	private void ProcessMouseEvent(InputEvent inputEvent)
+	{
+		if (inputEvent is InputEventScreenDrag inputEventScreenDrag)
+		{
+			if (_isDragging)
+			{
+				_scrollInertia.TrackScreenDrag(inputEventScreenDrag.ScreenVelocity.Y, GetViewport());
+			}
+		}
+		else if (_isDragging && inputEvent is InputEventMouseMotion inputEventMouseMotion)
+		{
+			_targetDragPos += new Vector2(0f, inputEventMouseMotion.Relative.Y);
+			_scrollInertia.TrackMouseDelta(inputEventMouseMotion.Relative.Y);
+		}
+		else if (inputEvent is InputEventMouseButton inputEventMouseButton)
+		{
+			if (inputEventMouseButton.ButtonIndex == MouseButton.Left)
+			{
+				if (inputEventMouseButton.Pressed)
+				{
+					_scrollInertia.OnPress();
+					_isDragging = true;
+					_targetDragPos = _rewardsContainer.Position;
+				}
+				else
+				{
+					_isDragging = false;
+					_scrollInertia.BeginFling();
+				}
+			}
+			else if (!inputEventMouseButton.Pressed)
+			{
+				_isDragging = false;
+				_scrollInertia.Stop();
+			}
 		}
 	}
 
@@ -693,13 +736,19 @@ public class NRewardsScreen : Control, IOverlayScreen, IScreenContext
 	/// <param name="inputEvent"></param>
 	private void ProcessScrollEvent(InputEvent inputEvent)
 	{
-		_targetDragPos += new Vector2(0f, ScrollHelper.GetDragForScrollEvent(inputEvent));
+		float wheelDelta = ScrollHelper.GetDragForScrollEvent(inputEvent);
+		if (wheelDelta != 0f)
+		{
+			_scrollInertia.Stop();
+			_targetDragPos += new Vector2(0f, wheelDelta);
+		}
 	}
 
 	private void ProcessGuiFocus(Control focusedControl)
 	{
 		if (IsVisibleInTree() && CanScroll && NControllerManager.Instance.IsUsingDirectionalNavigation && _rewardButtons.Contains(focusedControl))
 		{
+			_scrollInertia.Stop();
 			float value = 0f - focusedControl.Position.Y + _rewardContainerMask.Size.Y * 0.5f;
 			value = Mathf.Clamp(value, ScrollLimitBottom, 35f);
 			_targetDragPos = new Vector2(_targetDragPos.X, value);
@@ -716,6 +765,10 @@ public class NRewardsScreen : Control, IOverlayScreen, IScreenContext
 
 	private void UpdateScrollPosition(double delta)
 	{
+		float targetY = _targetDragPos.Y;
+		_scrollInertia.Advance(delta, _isDragging, _scrollbarPressed, ScrollLimitBottom, 35f, ref targetY);
+		_targetDragPos.Y = targetY;
+
 		if (!_rewardsContainer.Position.IsEqualApprox(_targetDragPos))
 		{
 			float a = Mathf.Sign(_rewardsContainer.Position.Y - _targetDragPos.Y);
@@ -734,13 +787,16 @@ public class NRewardsScreen : Control, IOverlayScreen, IScreenContext
 		{
 			_targetDragPos.Y = Mathf.Lerp(35f, ScrollLimitBottom, (float)_scrollbar.Value * 0.01f);
 		}
-		if (_targetDragPos.Y < Mathf.Min(ScrollLimitBottom, 0f))
+		if (!_isDragging)
 		{
-			_targetDragPos.Y = Mathf.Lerp(_targetDragPos.Y, ScrollLimitBottom, (float)delta * 12f);
-		}
-		else if (_targetDragPos.Y > Mathf.Max(ScrollLimitBottom, 0f))
-		{
-			_targetDragPos.Y = Mathf.Lerp(_targetDragPos.Y, 35f, (float)delta * 12f);
+			if (_targetDragPos.Y < Mathf.Min(ScrollLimitBottom, 0f))
+			{
+				_targetDragPos.Y = Mathf.Lerp(_targetDragPos.Y, ScrollLimitBottom, (float)delta * 12f);
+			}
+			else if (_targetDragPos.Y > Mathf.Max(ScrollLimitBottom, 0f))
+			{
+				_targetDragPos.Y = Mathf.Lerp(_targetDragPos.Y, 35f, (float)delta * 12f);
+			}
 		}
 	}
 

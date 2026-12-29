@@ -28,6 +28,10 @@ public class AuraBlobEmitter : Node2D
 
 	private const string TexturePath = "res://Watcher/images/vfx/big_blur.png";
 
+	private static Gradient? s_sharedGradient;
+
+	private static CanvasItemMaterial? s_sharedAdditiveMaterial;
+
 	private Texture2D _texture;
 
 	[Export(PropertyHint.None, "")]
@@ -41,25 +45,33 @@ public class AuraBlobEmitter : Node2D
 			QueueFree();
 			return;
 		}
-		Gradient gradient = new Gradient();
-		gradient.Offsets = new float[5] { 0f, 0.3f, 0.5f, 0.7f, 1f };
-		gradient.Colors = new Color[5]
+		if (s_sharedGradient == null || !GodotObject.IsInstanceValid(s_sharedGradient))
 		{
-			new Color(1f, 1f, 1f, 0f),
-			new Color(1f, 1f, 1f, 0.6f),
-			new Color(1f, 1f, 1f, 0.6f),
-			new Color(1f, 1f, 1f, 0.3f),
-			new Color(1f, 1f, 1f, 0f)
-		};
+			Gradient g = new Gradient();
+			g.Offsets = new float[5] { 0f, 0.3f, 0.5f, 0.7f, 1f };
+			g.Colors = new Color[5]
+			{
+				new Color(1f, 1f, 1f, 0f),
+				new Color(1f, 1f, 1f, 0.6f),
+				new Color(1f, 1f, 1f, 0.6f),
+				new Color(1f, 1f, 1f, 0.3f),
+				new Color(1f, 1f, 1f, 0f)
+			};
+			s_sharedGradient = g;
+		}
+		if (s_sharedAdditiveMaterial == null || !GodotObject.IsInstanceValid(s_sharedAdditiveMaterial))
+		{
+			s_sharedAdditiveMaterial = new CanvasItemMaterial
+			{
+				BlendMode = CanvasItemMaterial.BlendModeEnum.Add
+			};
+		}
 		CpuParticles2D cpuParticles2D = new CpuParticles2D();
 		cpuParticles2D.Texture = _texture;
-		cpuParticles2D.Material = new CanvasItemMaterial
-		{
-			BlendMode = CanvasItemMaterial.BlendModeEnum.Add
-		};
+		cpuParticles2D.Material = s_sharedAdditiveMaterial;
 		cpuParticles2D.Amount = 6;
 		cpuParticles2D.Lifetime = 2.0;
-		cpuParticles2D.Preprocess = 2.0;
+		cpuParticles2D.Preprocess = 0.25;
 		cpuParticles2D.Direction = new Vector2(0f, -1f);
 		cpuParticles2D.Spread = 180f;
 		cpuParticles2D.Gravity = Vector2.Zero;
@@ -72,7 +84,7 @@ public class AuraBlobEmitter : Node2D
 		cpuParticles2D.AngularVelocityMin = -20f;
 		cpuParticles2D.AngularVelocityMax = 20f;
 		cpuParticles2D.Color = BlobColor;
-		cpuParticles2D.ColorRamp = gradient;
+		cpuParticles2D.ColorRamp = s_sharedGradient;
 		cpuParticles2D.EmissionShape = CpuParticles2D.EmissionShapeEnum.Rectangle;
 		cpuParticles2D.EmissionRectExtents = new Vector2(34.2f, 56.699997f);
 		cpuParticles2D.Emitting = true;

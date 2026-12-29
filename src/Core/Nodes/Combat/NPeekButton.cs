@@ -182,6 +182,7 @@ public class NPeekButton : NButton
 		_flash = GetNode<TextureRect>("%Flash");
 		_visuals = GetNode<Control>("%Visuals");
 		CurrentCardMarker = GetNode<Marker2D>("%CurrentCardMarker");
+		NSafeAreaFit.Watch(this);
 		if (NCombatRoom.Instance != null)
 		{
 			if (NCombatRoom.Instance.IsNodeReady())

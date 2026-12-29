@@ -64,6 +64,11 @@ public class NPlayerHand : Control
 		public new static readonly StringName _ExitTree = "_ExitTree";
 
 		/// <summary>
+		/// Cached name for the '_Input' method.
+		/// </summary>
+		public new static readonly StringName _Input = "_Input";
+
+		/// <summary>
 		/// Cached name for the 'IsAwaitingPlay' method.
 		/// </summary>
 		public static readonly StringName IsAwaitingPlay = "IsAwaitingPlay";
@@ -461,6 +466,16 @@ public class NPlayerHand : Control
 
 	private Tween? _selectedCardScaleTween;
 
+	private bool _touchScrubActive;
+
+	private int _touchScrubFingerIndex = -1;
+
+	private Vector2 _touchScrubStartPos;
+
+	private NHandCardHolder? _touchPreviewedHolder;
+
+	private const float _touchDragUpPlayThreshold = 42f;
+
 	private const float _showHideAnimDuration = 0.8f;
 
 	private static readonly Vector2 _showPosition = Vector2.Zero;
@@ -724,6 +739,10 @@ public class NPlayerHand : Control
 
 	public void RemoveCardHolder(NCardHolder holder)
 	{
+		if (holder == _touchPreviewedHolder)
+		{
+			ClearTouchPreviewHolder();
+		}
 		if (holder is NHandCardHolder item)
 		{
 			_holdersAwaitingQueue.Remove(item);
@@ -782,6 +801,7 @@ public class NPlayerHand : Control
 
 	public void CancelAllCardPlay()
 	{
+		ClearTouchPreviewHolder();
 		if (InCardPlay)
 		{
 			_currentCardPlay.CancelPlayCard();
@@ -971,6 +991,7 @@ public class NPlayerHand : Control
 
 	public async Task<IEnumerable<CardModel>> SelectCards(CardSelectorPrefs prefs, Func<CardModel, bool>? filter, AbstractModel? source, Mode mode = Mode.SimpleSelect)
 	{
+		ClearTouchPreviewHolder();
 		CancelAllCardPlay();
 		_selectModeBackstop.Visible = true;
 		_selectModeBackstop.MouseFilter = MouseFilterEnum.Stop;
@@ -1044,6 +1065,7 @@ public class NPlayerHand : Control
 
 	private void AfterCardsSelected(AbstractModel? source)
 	{
+		ClearTouchPreviewHolder();
 		_selectedCards.Clear();
 		CurrentMode = Mode.Play;
 		_prefs = default(CardSelectorPrefs);
@@ -1416,6 +1438,7 @@ public class NPlayerHand : Control
 	/// </summary>
 	private void AnimDisable()
 	{
+		ClearTouchPreviewHolder();
 		if (!_isDisabled)
 		{
 			_animEnableTween = CreateTween().SetParallel();
@@ -1519,6 +1542,203 @@ public class NPlayerHand : Control
 		}
 	}
 
+	public override void _Input(InputEvent inputEvent)
+	{
+		if (!MobileDevice.IsTouchOnly || !IsVisibleInTree() || CombatManager.Instance.IsOverOrEnding)
+		{
+			return;
+		}
+		if (NOverlayStack.Instance != null && NOverlayStack.Instance.ScreenCount > 0)
+		{
+			if (_touchPreviewedHolder != null || _touchScrubActive)
+			{
+				ClearTouchPreviewHolder();
+			}
+			return;
+		}
+		if (InCardPlay || (PeekButton != null && PeekButton.IsPeeking) || _isDisabled || CurrentMode == Mode.None)
+		{
+			if (_touchScrubActive)
+			{
+				_touchScrubActive = false;
+				_touchScrubFingerIndex = -1;
+			}
+			return;
+		}
+
+		if (inputEvent is InputEventScreenTouch touch)
+		{
+			if (touch.Pressed)
+			{
+				if (_touchScrubActive)
+				{
+					return;
+				}
+				NHandCardHolder? hitHolder = FindTouchHandHolderAt(touch.Position, scrubBand: false);
+				if (hitHolder != null)
+				{
+					_touchScrubActive = true;
+					_touchScrubFingerIndex = touch.Index;
+					_touchScrubStartPos = touch.Position;
+					SetTouchPreviewHolder(hitHolder, playHaptic: _touchPreviewedHolder != hitHolder);
+				}
+				else if (_touchPreviewedHolder != null)
+				{
+					ClearTouchPreviewHolder();
+				}
+			}
+			else if (_touchScrubActive && touch.Index == _touchScrubFingerIndex)
+			{
+				_touchScrubActive = false;
+				_touchScrubFingerIndex = -1;
+				if ((CurrentMode == Mode.SimpleSelect || CurrentMode == Mode.UpgradeSelect) && _touchPreviewedHolder != null && GodotObject.IsInstanceValid(_touchPreviewedHolder))
+				{
+					float upwardDelta = _touchScrubStartPos.Y - touch.Position.Y;
+					NHandCardHolder? releaseHit = FindTouchHandHolderAt(touch.Position, scrubBand: false);
+					if (releaseHit == _touchPreviewedHolder || upwardDelta >= _touchDragUpPlayThreshold)
+					{
+						NHandCardHolder selected = _touchPreviewedHolder;
+						ClearTouchPreviewHolder();
+						MobileHaptics.Light();
+						if (CurrentMode == Mode.SimpleSelect)
+						{
+							SelectCardInSimpleMode(selected);
+						}
+						else
+						{
+							SelectCardInUpgradeMode(selected);
+						}
+					}
+				}
+			}
+		}
+		else if (inputEvent is InputEventScreenDrag drag && _touchScrubActive && drag.Index == _touchScrubFingerIndex)
+		{
+			float upwardDelta = _touchScrubStartPos.Y - drag.Position.Y;
+			if (CurrentMode == Mode.Play && upwardDelta >= _touchDragUpPlayThreshold && _touchPreviewedHolder != null && GodotObject.IsInstanceValid(_touchPreviewedHolder))
+			{
+				NHandCardHolder holderToPlay = _touchPreviewedHolder;
+				_touchScrubActive = false;
+				_touchScrubFingerIndex = -1;
+				_touchPreviewedHolder = null;
+				holderToPlay.Hitbox.KeepTouchFocusOnRelease = false;
+				if (CanPlayCards())
+				{
+					StartCardPlay(holderToPlay, startedViaShortcut: false);
+				}
+				return;
+			}
+			NHandCardHolder? scrubbed = FindTouchHandHolderAt(drag.Position, scrubBand: true);
+			if (scrubbed != null && scrubbed != _touchPreviewedHolder)
+			{
+				SetTouchPreviewHolder(scrubbed, playHaptic: true);
+			}
+		}
+	}
+
+	private NHandCardHolder? FindTouchHandHolderAt(Vector2 canvasPos, bool scrubBand)
+	{
+		IReadOnlyList<NHandCardHolder> active = ActiveHolders;
+		if (active.Count == 0)
+		{
+			return null;
+		}
+		if (!scrubBand && _touchPreviewedHolder != null && GodotObject.IsInstanceValid(_touchPreviewedHolder) && _touchPreviewedHolder.IsVisibleInTree() && _touchPreviewedHolder.Hitbox.IsEnabled)
+		{
+			if (GetTouchHolderGlobalRect(_touchPreviewedHolder).HasPoint(canvasPos))
+			{
+				return _touchPreviewedHolder;
+			}
+		}
+		for (int i = active.Count - 1; i >= 0; i--)
+		{
+			NHandCardHolder holder = active[i];
+			if (holder.Hitbox.IsEnabled && GetTouchHolderGlobalRect(holder).HasPoint(canvasPos))
+			{
+				return holder;
+			}
+		}
+		if (scrubBand)
+		{
+			Viewport? viewport = GetViewport();
+			float viewportHeight = viewport?.GetVisibleRect().Size.Y ?? 1080f;
+			if (canvasPos.Y >= viewportHeight * 0.58f)
+			{
+				NHandCardHolder? closest = null;
+				float bestDistX = float.MaxValue;
+				for (int j = 0; j < active.Count; j++)
+				{
+					NHandCardHolder candidate = active[j];
+					if (!candidate.Hitbox.IsEnabled)
+					{
+						continue;
+					}
+					Rect2 rect = GetTouchHolderGlobalRect(candidate);
+					float centerX = rect.Position.X + rect.Size.X * 0.5f;
+					float distX = Mathf.Abs(canvasPos.X - centerX);
+					if (distX < bestDistX && distX <= rect.Size.X * 0.85f)
+					{
+						bestDistX = distX;
+						closest = candidate;
+					}
+				}
+				return closest;
+			}
+		}
+		return null;
+	}
+
+	private static Rect2 GetTouchHolderGlobalRect(NHandCardHolder holder)
+	{
+		Rect2 rect = holder.Hitbox.GetGlobalRect();
+		// Extend bottom hit allowance slightly so thumbs resting near the home-indicator edge reliably catch cards.
+		return new Rect2(rect.Position.X, rect.Position.Y, rect.Size.X, rect.Size.Y + 48f);
+	}
+
+	private void SetTouchPreviewHolder(NHandCardHolder? nextHolder, bool playHaptic)
+	{
+		if (_touchPreviewedHolder == nextHolder)
+		{
+			if (nextHolder != null && GodotObject.IsInstanceValid(nextHolder))
+			{
+				nextHolder.Hitbox.KeepTouchFocusOnRelease = true;
+				nextHolder.ForceTouchFocus();
+			}
+			return;
+		}
+		if (_touchPreviewedHolder != null && GodotObject.IsInstanceValid(_touchPreviewedHolder))
+		{
+			_touchPreviewedHolder.Hitbox.ForceClearTouchFocus();
+			_touchPreviewedHolder.ForceTouchUnfocus();
+		}
+		_touchPreviewedHolder = nextHolder;
+		if (nextHolder != null && GodotObject.IsInstanceValid(nextHolder))
+		{
+			nextHolder.Hitbox.KeepTouchFocusOnRelease = true;
+			nextHolder.ForceTouchFocus();
+			if (playHaptic)
+			{
+				MobileHaptics.Selection();
+			}
+		}
+	}
+
+	private void ClearTouchPreviewHolder()
+	{
+		_touchScrubActive = false;
+		_touchScrubFingerIndex = -1;
+		if (_touchPreviewedHolder != null)
+		{
+			NHandCardHolder prev = _touchPreviewedHolder;
+			_touchPreviewedHolder = null;
+			if (GodotObject.IsInstanceValid(prev))
+			{
+				prev.Hitbox.ForceClearTouchFocus();
+				prev.ForceTouchUnfocus();
+			}
+		}
+	}
+
 	public override void _UnhandledInput(InputEvent input)
 	{
 		if (NControllerManager.Instance.InputType == InputType.Controller || !ActiveScreenContext.Instance.IsCurrent(NCombatRoom.Instance) || CombatManager.Instance.IsOverOrEnding)
@@ -1598,6 +1818,10 @@ public class NPlayerHand : Control
 		list.Add(new MethodInfo(MethodName._Ready, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
 		list.Add(new MethodInfo(MethodName._EnterTree, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
 		list.Add(new MethodInfo(MethodName._ExitTree, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
+		list.Add(new MethodInfo(MethodName._Input, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, new List<PropertyInfo>
+		{
+			new PropertyInfo(Variant.Type.Object, "inputEvent", PropertyHint.None, "", PropertyUsageFlags.Default, new StringName("InputEvent"), exported: false)
+		}, null));
 		list.Add(new MethodInfo(MethodName.IsAwaitingPlay, new PropertyInfo(Variant.Type.Bool, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, new List<PropertyInfo>
 		{
 			new PropertyInfo(Variant.Type.Object, "holder", PropertyHint.None, "", PropertyUsageFlags.Default, new StringName("Control"), exported: false)
@@ -1712,6 +1936,12 @@ public class NPlayerHand : Control
 		if (method == MethodName._ExitTree && args.Count == 0)
 		{
 			_ExitTree();
+			ret = default(godot_variant);
+			return true;
+		}
+		if (method == MethodName._Input && args.Count == 1)
+		{
+			_Input(VariantUtils.ConvertTo<InputEvent>(in args[0]));
 			ret = default(godot_variant);
 			return true;
 		}
@@ -1937,6 +2167,10 @@ public class NPlayerHand : Control
 			return true;
 		}
 		if (method == MethodName._ExitTree)
+		{
+			return true;
+		}
+		if (method == MethodName._Input)
 		{
 			return true;
 		}

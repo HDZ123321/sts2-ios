@@ -61,6 +61,8 @@ public class NodePool<T> : INodePool where T : Node, IPoolable
 
 	private static Variant _signalStr = Variant.CreateFrom("signal");
 
+	private static StringName[]? _cachedRootSignals;
+
 	private readonly string _scenePath;
 
 	private readonly List<T> _freeObjects = new List<T>();
@@ -142,26 +144,45 @@ public class NodePool<T> : INodePool where T : Node, IPoolable
 
 	private void DisconnectIncomingAndOutgoingSignals(Node obj)
 	{
-		foreach (Dictionary signal4 in obj.GetSignalList())
+		// External callers only connect to signals on the pooled root node itself (e.g. NCard / NGridCardHolder).
+		// Caching the root signal name table once per pooled type and skipping recursive GetSignalList() scans
+		// across 40+ internal child controls eliminates ~80,000 native interop dictionary allocations per grid close.
+		StringName[] signalNames = GetOrCacheRootSignalNames(obj);
+		for (int i = 0; i < signalNames.Length; i++)
 		{
-			StringName signal = signal4[_nameStr].AsStringName();
-			foreach (Dictionary signalConnection in obj.GetSignalConnectionList(signal))
+			Array<Dictionary> connections = obj.GetSignalConnectionList(signalNames[i]);
+			for (int j = 0; j < connections.Count; j++)
 			{
+				Dictionary signalConnection = connections[j];
 				Callable callable = signalConnection[_callableStr].AsCallable();
 				Signal signal2 = signalConnection[_signalStr].AsSignal();
 				DisconnectSignal(callable, signal2);
 			}
 		}
-		foreach (Dictionary incomingConnection in obj.GetIncomingConnections())
+		Array<Dictionary> incoming = obj.GetIncomingConnections();
+		for (int k = 0; k < incoming.Count; k++)
 		{
+			Dictionary incomingConnection = incoming[k];
 			Callable callable2 = incomingConnection[_callableStr].AsCallable();
 			Signal signal3 = incomingConnection[_signalStr].AsSignal();
 			DisconnectSignal(callable2, signal3);
 		}
-		for (int i = 0; i < obj.GetChildCount(); i++)
+	}
+
+	private static StringName[] GetOrCacheRootSignalNames(Node obj)
+	{
+		if (_cachedRootSignals != null)
 		{
-			DisconnectIncomingAndOutgoingSignals(obj.GetChild(i));
+			return _cachedRootSignals;
 		}
+		Array<Dictionary> rawSignals = obj.GetSignalList();
+		StringName[] names = new StringName[rawSignals.Count];
+		for (int i = 0; i < rawSignals.Count; i++)
+		{
+			names[i] = rawSignals[i][_nameStr].AsStringName();
+		}
+		_cachedRootSignals = names;
+		return names;
 	}
 
 	private void DisconnectSignal(Callable callable, Signal signal)

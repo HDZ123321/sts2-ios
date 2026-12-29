@@ -10,6 +10,11 @@ public static class Log
 
 	public static event Action<LogLevel, string, int>? LogCallback;
 
+	public static bool WillLog(LogLevel level)
+	{
+		return _logger.WillLog(level);
+	}
+
 	public static void InvokeGlobalLogCallback(LogLevel logLevel, string log, int skipFrames)
 	{
 		Log.LogCallback?.Invoke(logLevel, log, skipFrames);

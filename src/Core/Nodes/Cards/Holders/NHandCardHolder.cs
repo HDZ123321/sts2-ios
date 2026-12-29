@@ -54,6 +54,11 @@ public class NHandCardHolder : NCardHolder
 		public new static readonly StringName _ExitTree = "_ExitTree";
 
 		/// <summary>
+		/// Cached name for the '_Process' method.
+		/// </summary>
+		public new static readonly StringName _Process = "_Process";
+
+		/// <summary>
 		/// Cached name for the 'Clear' method.
 		/// </summary>
 		public new static readonly StringName Clear = "Clear";
@@ -262,11 +267,11 @@ public class NHandCardHolder : NCardHolder
 
 	private Vector2 _targetScale;
 
-	private CancellationTokenSource? _angleCancelToken;
+	private bool _animatingAngle;
 
-	private CancellationTokenSource? _positionCancelToken;
+	private bool _animatingPosition;
 
-	private CancellationTokenSource? _scaleCancelToken;
+	private bool _animatingScale;
 
 	private NPlayerHand _hand;
 
@@ -394,6 +399,7 @@ public class NHandCardHolder : NCardHolder
 		_flash = GetNode<Control>("Flash");
 		_flash.Modulate = new Color(_flash.Modulate.R, _flash.Modulate.G, _flash.Modulate.B, 0f);
 		_handIndexLabel = GetNode<MegaLabel>("%HandIndex");
+		SetProcess(enable: false);
 		UpdateCard();
 		base.Hitbox.SetEnabled(enabled: false);
 	}
@@ -428,8 +434,38 @@ public class NHandCardHolder : NCardHolder
 	{
 		if (inputEvent is InputEventMouseButton inputEventMouseButton && inputEventMouseButton.ButtonIndex == MouseButton.Left && _isClickable)
 		{
+			if (MobileDevice.IsTouchOnly && _hand != null)
+			{
+				// On touch-only devices NPlayerHand._Input drives two-stage hand scrubbing, tap-to-preview,
+				// and upward-drag-to-play so an initial press never kills hover tips or locks out scrubbing.
+				return;
+			}
 			SfxCmd.Play("event:/sfx/ui/clicks/ui_click");
 			EmitSignal(SignalName.HolderMouseClicked, this);
+		}
+	}
+
+	internal void ForceTouchFocus()
+	{
+		if (!_isHovered)
+		{
+			OnFocus();
+		}
+		else
+		{
+			CreateHoverTips();
+		}
+	}
+
+	internal void ForceTouchUnfocus()
+	{
+		if (_isHovered)
+		{
+			OnUnfocus();
+		}
+		else
+		{
+			ClearHoverTips();
 		}
 	}
 
@@ -458,135 +494,143 @@ public class NHandCardHolder : NCardHolder
 
 	/// <summary>
 	/// Sets the angle we want this card to be (in degrees).
-	/// Used when fanning out cards in the hand. Lacks features that normal tweens have.
+	/// Driven by zero-allocation <see cref="_Process" /> interpolation instead of per-call async Tasks.
 	/// </summary>
-	/// <param name="angle"></param>
 	public void SetTargetAngle(float angle)
 	{
 		_targetAngle = angle;
-		_angleCancelToken?.Cancel();
-		_angleCancelToken = new CancellationTokenSource();
-		TaskHelper.RunSafely(AnimAngle(_angleCancelToken));
+		if (Mathf.Abs(base.RotationDegrees - _targetAngle) < 0.1f)
+		{
+			base.RotationDegrees = _targetAngle;
+			_animatingAngle = false;
+			UpdateProcessState();
+		}
+		else
+		{
+			_animatingAngle = true;
+			SetProcess(enable: true);
+		}
 	}
 
 	/// <summary>
-	/// Sets the target global position we want this card to be at.
-	/// Used when we want this card to navigate from one position to another without a fixed time frame (non-tween).
+	/// Sets the target position we want this card to move toward via zero-allocation <see cref="_Process" />.
 	/// </summary>
 	public void SetTargetPosition(Vector2 position)
 	{
 		_targetPosition = position;
-		_positionCancelToken?.Cancel();
-		_positionCancelToken = new CancellationTokenSource();
-		TaskHelper.RunSafely(AnimPosition(_positionCancelToken));
+		if (base.Position.DistanceSquaredTo(_targetPosition) < 1f)
+		{
+			base.Position = _targetPosition;
+			if (!base.Hitbox.IsEnabled)
+			{
+				base.Hitbox.SetEnabled(enabled: true);
+			}
+			_animatingPosition = false;
+			UpdateProcessState();
+		}
+		else
+		{
+			_animatingPosition = true;
+			SetProcess(enable: true);
+		}
 	}
 
 	/// <summary>
-	/// Sets the target scale we want this card to be at, it will smoothly get there.
-	/// Used when we want to lerp this card scale in various screens but lacks features that normal tweens have.
+	/// Sets the target scale we want this card to reach via zero-allocation <see cref="_Process" />.
 	/// </summary>
-	/// <param name="scale"></param>
 	public void SetTargetScale(Vector2 scale)
 	{
 		_targetScale = scale;
-		_scaleCancelToken?.Cancel();
-		_scaleCancelToken = new CancellationTokenSource();
-		TaskHelper.RunSafely(AnimScale(_scaleCancelToken));
+		if (Mathf.Abs(_targetScale.X - base.Scale.X) < 0.002f && Mathf.Abs(_targetScale.Y - base.Scale.Y) < 0.002f)
+		{
+			base.Scale = _targetScale;
+			_animatingScale = false;
+			UpdateProcessState();
+		}
+		else
+		{
+			_animatingScale = true;
+			SetProcess(enable: true);
+		}
 	}
 
 	/// <summary>
-	/// Cancels tweens and sets the Rotation of this CardHolder
+	/// Cancels angle interpolation and sets the Rotation of this CardHolder immediately.
 	/// </summary>
-	/// <param name="setAngle"></param>
 	public void SetAngleInstantly(float setAngle)
 	{
-		_angleCancelToken?.Cancel();
+		_animatingAngle = false;
 		base.RotationDegrees = setAngle;
+		UpdateProcessState();
 	}
 
 	/// <summary>
-	/// Cancels tweens and sets the Scale of this CardHolder
+	/// Cancels scale interpolation and sets the Scale of this CardHolder immediately.
 	/// </summary>
-	/// <param name="setScale"></param>
 	public void SetScaleInstantly(Vector2 setScale)
 	{
-		_scaleCancelToken?.Cancel();
+		_animatingScale = false;
 		base.Scale = setScale;
+		UpdateProcessState();
 	}
 
 	/// <summary>
-	/// Call if we want to stop animating this CardHolder for any reason (like using separate animators/tweens)
+	/// Stops all active interpolations on this CardHolder.
 	/// </summary>
 	private void StopAnimations()
 	{
-		_angleCancelToken?.Cancel();
-		_positionCancelToken?.Cancel();
-		_scaleCancelToken?.Cancel();
+		_animatingAngle = false;
+		_animatingPosition = false;
+		_animatingScale = false;
+		SetProcess(enable: false);
 	}
 
-	/// <summary>
-	/// Animates our card to rotate to targetAngle.
-	/// NOTE: This is NOT a timer-based tween.
-	/// </summary>
-	/// <param name="cancelToken"></param>
-	private async Task AnimAngle(CancellationTokenSource cancelToken)
+	private void UpdateProcessState()
 	{
-		while (!cancelToken.IsCancellationRequested)
+		if (!_animatingAngle && !_animatingPosition && !_animatingScale)
 		{
-			base.RotationDegrees = Mathf.Lerp(base.RotationDegrees, _targetAngle, (float)GetProcessDeltaTime() * 10f);
+			SetProcess(enable: false);
+		}
+	}
+
+	public override void _Process(double delta)
+	{
+		float dt = (float)delta;
+		if (_animatingAngle)
+		{
+			base.RotationDegrees = Mathf.Lerp(base.RotationDegrees, _targetAngle, Mathf.Clamp(dt * 10f, 0f, 1f));
 			if (Mathf.Abs(base.RotationDegrees - _targetAngle) < 0.1f)
 			{
 				base.RotationDegrees = _targetAngle;
-				break;
+				_animatingAngle = false;
 			}
-			await this.AwaitProcessFrameNonThrowing(cancelToken);
 		}
-	}
-
-	/// <summary>
-	/// Animates our card to scale to targetSize.
-	/// NOTE: This is NOT a timer-based tween.
-	/// </summary>
-	/// <param name="cancelToken"></param>
-	private async Task AnimScale(CancellationTokenSource cancelToken)
-	{
-		while (!cancelToken.IsCancellationRequested)
+		if (_animatingScale)
 		{
-			base.Scale = base.Scale.Lerp(_targetScale, (float)GetProcessDeltaTime() * 8f);
-			if (Mathf.Abs(_targetScale.X - base.Scale.X) < 0.002f)
+			base.Scale = base.Scale.Lerp(_targetScale, Mathf.Clamp(dt * 8f, 0f, 1f));
+			if (Mathf.Abs(_targetScale.X - base.Scale.X) < 0.002f && Mathf.Abs(_targetScale.Y - base.Scale.Y) < 0.002f)
 			{
 				base.Scale = _targetScale;
-				break;
+				_animatingScale = false;
 			}
-			await this.AwaitProcessFrameNonThrowing(cancelToken);
 		}
-	}
-
-	/// <summary>
-	/// Animates our card to move to a specified position.
-	/// NOTE: This is NOT a timer-based tween.
-	/// </summary>
-	/// <param name="cancelToken"></param>
-	private async Task AnimPosition(CancellationTokenSource cancelToken)
-	{
-		while (!cancelToken.IsCancellationRequested)
+		if (_animatingPosition)
 		{
-			base.Position = base.Position.Lerp(_targetPosition, (float)GetProcessDeltaTime() * 7f);
-			float num = Mathf.Abs(base.Position.X - _targetPosition.X);
-			if (!base.Hitbox.IsEnabled && num < 200f)
+			base.Position = base.Position.Lerp(_targetPosition, Mathf.Clamp(dt * 7f, 0f, 1f));
+			float dx = Mathf.Abs(base.Position.X - _targetPosition.X);
+			if (!base.Hitbox.IsEnabled && dx < 200f)
 			{
 				base.Hitbox.SetEnabled(enabled: true);
 			}
 			if (base.Position.DistanceSquaredTo(_targetPosition) < 1f)
 			{
 				base.Position = _targetPosition;
-				return;
+				_animatingPosition = false;
 			}
-			await this.AwaitProcessFrameNonThrowing(cancelToken);
 		}
-		if (this.IsValid() && !base.Hitbox.IsEnabled && base.Position.DistanceSquaredTo(_targetPosition) < 200f)
+		if (!_animatingAngle && !_animatingScale && !_animatingPosition)
 		{
-			base.Hitbox.SetEnabled(enabled: true);
+			SetProcess(enable: false);
 		}
 	}
 
@@ -728,7 +772,7 @@ public class NHandCardHolder : NCardHolder
 	[EditorBrowsable(EditorBrowsableState.Never)]
 	internal new static List<MethodInfo> GetGodotMethodList()
 	{
-		List<MethodInfo> list = new List<MethodInfo>(22);
+		List<MethodInfo> list = new List<MethodInfo>(23);
 		list.Add(new MethodInfo(MethodName.Create, new PropertyInfo(Variant.Type.Object, "", PropertyHint.None, "", PropertyUsageFlags.Default, new StringName("Control"), exported: false), MethodFlags.Normal | MethodFlags.Static, new List<PropertyInfo>
 		{
 			new PropertyInfo(Variant.Type.Object, "card", PropertyHint.None, "", PropertyUsageFlags.Default, new StringName("Control"), exported: false),
@@ -736,6 +780,10 @@ public class NHandCardHolder : NCardHolder
 		}, null));
 		list.Add(new MethodInfo(MethodName._Ready, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
 		list.Add(new MethodInfo(MethodName._ExitTree, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
+		list.Add(new MethodInfo(MethodName._Process, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, new List<PropertyInfo>
+		{
+			new PropertyInfo(Variant.Type.Float, "delta", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false)
+		}, null));
 		list.Add(new MethodInfo(MethodName.Clear, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
 		list.Add(new MethodInfo(MethodName.OnFocus, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
 		list.Add(new MethodInfo(MethodName.OnUnfocus, new PropertyInfo(Variant.Type.Nil, "", PropertyHint.None, "", PropertyUsageFlags.Default, exported: false), MethodFlags.Normal, null, null));
@@ -806,6 +854,12 @@ public class NHandCardHolder : NCardHolder
 		if (method == MethodName._ExitTree && args.Count == 0)
 		{
 			_ExitTree();
+			ret = default(godot_variant);
+			return true;
+		}
+		if (method == MethodName._Process && args.Count == 1)
+		{
+			_Process(VariantUtils.ConvertTo<double>(in args[0]));
 			ret = default(godot_variant);
 			return true;
 		}
@@ -951,6 +1005,10 @@ public class NHandCardHolder : NCardHolder
 			return true;
 		}
 		if (method == MethodName._ExitTree)
+		{
+			return true;
+		}
+		if (method == MethodName._Process)
 		{
 			return true;
 		}

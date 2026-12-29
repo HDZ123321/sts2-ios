@@ -253,6 +253,7 @@ public class NCreatureVisuals : Node2D
 		_body = GetNode<Node2D>("%Visuals");
 		_phobiaModeBody = GetNodeOrNull<Node2D>("%PhobiaModeVisuals");
 		FormVfxHolder = GetNodeOrNull<Control>("%FormVfx");
+		MegaCrit.Sts2.Core.Helpers.MobileRenderOptimizer.TuneParticleSubtree(this);
 		Bounds = GetNode<Control>("%Bounds");
 		IntentPosition = GetNode<Marker2D>("%IntentPos");
 		VfxSpawnPosition = GetNode<Marker2D>("%CenterPos");

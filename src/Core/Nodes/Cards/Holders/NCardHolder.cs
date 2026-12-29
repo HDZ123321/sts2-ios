@@ -375,14 +375,18 @@ public abstract class NCardHolder : Control
 
 	protected virtual void OnMousePressed(InputEvent inputEvent)
 	{
-		if (_currentPressedAction == null && inputEvent is InputEventMouseButton inputEventMouseButton && _isClickable)
+		if (inputEvent is InputEventMouseButton inputEventMouseButton && _isClickable)
 		{
-			MouseButton buttonIndex = inputEventMouseButton.ButtonIndex;
-			if (((ulong)(buttonIndex - 1) <= 1uL) ? true : false)
+			bool canOverrideTouchLeft = MobileDevice.IsTouchOnly && inputEventMouseButton.ButtonIndex == MouseButton.Right && _currentPressedAction?.ButtonIndex == MouseButton.Left;
+			if (_currentPressedAction == null || canOverrideTouchLeft)
 			{
-				SfxCmd.Play("event:/sfx/ui/clicks/ui_click");
+				MouseButton buttonIndex = inputEventMouseButton.ButtonIndex;
+				if (((ulong)(buttonIndex - 1) <= 1uL) ? true : false)
+				{
+					SfxCmd.Play("event:/sfx/ui/clicks/ui_click");
+				}
+				_currentPressedAction = inputEventMouseButton;
 			}
-			_currentPressedAction = inputEventMouseButton;
 		}
 	}
 

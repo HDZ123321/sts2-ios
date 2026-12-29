@@ -145,7 +145,7 @@ public static class Perf
 			_enabled = false;
 			return false;
 		}
-		bool flag = CommandLineHelper.HasArg("perf") || MobileDevice.IsMobile;
+		bool flag = CommandLineHelper.HasArg("perf") || Godot.FileAccess.FileExists("user://enable_perf.txt");
 		_enabled = flag;
 		return flag;
 	}

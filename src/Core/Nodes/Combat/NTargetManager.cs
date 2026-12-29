@@ -298,6 +298,7 @@ public class NTargetManager : Node2D
 	public override void _Ready()
 	{
 		_targetingArrow = GetNode<NTargetingArrow>("TargetingArrow");
+		SetProcess(enable: false);
 	}
 
 	public override void _EnterTree()
@@ -428,6 +429,7 @@ public class NTargetManager : Node2D
 		LastTargetingFinishedFrame = GetTree().GetFrame();
 		EmitSignal(SignalName.TargetingEnded);
 		_targetMode = TargetMode.None;
+		SetProcess(enable: false);
 		_targetingArrow.StopDrawing();
 		if (HoveredNode is NCreature nCreature)
 		{
@@ -458,6 +460,7 @@ public class NTargetManager : Node2D
 		_exitEarlyCondition = exitEarlyCondition;
 		_nodeFilter = nodeFilter;
 		_targetMode = startingMode;
+		SetProcess(enable: true);
 		NHoverTipSet.shouldBlockHoverTips = true;
 		EmitSignal(SignalName.TargetingBegan);
 		RunManager.Instance.InputSynchronizer.SyncLocalIsTargeting(isTargeting: true);
@@ -479,6 +482,7 @@ public class NTargetManager : Node2D
 		_exitEarlyCondition = exitEarlyCondition;
 		_nodeFilter = nodeFilter;
 		_targetMode = startingMode;
+		SetProcess(enable: true);
 		NHoverTipSet.shouldBlockHoverTips = true;
 		EmitSignal(SignalName.TargetingBegan);
 		RunManager.Instance.InputSynchronizer.SyncLocalIsTargeting(isTargeting: true);
@@ -591,6 +595,10 @@ public class NTargetManager : Node2D
 
 	private void OnCreatureHovered(NCreature creature)
 	{
+		if (MobileDevice.IsTouchOnly && HoveredNode != creature)
+		{
+			MobileHaptics.Selection();
+		}
 		if (Hook.ShouldAllowTargeting(creature.Entity.CombatState, creature.Entity, out AbstractModel preventer))
 		{
 			HoveredNode = creature;

@@ -187,7 +187,7 @@ public abstract class CardModel : AbstractModel
 
 	public bool HasBetaPortrait => ResourceLoader.Exists(BetaPortraitPngPath);
 
-	public Texture2D Portrait => ResourceLoader.Load<Texture2D>(PortraitPath, null, ResourceLoader.CacheMode.Reuse);
+	public Texture2D Portrait => PreloadManager.Cache.GetOrLoadTexture2D(PortraitPath);
 
 	/// <summary>
 	/// Used by the card inspect screen. It uses the non-packed standalone PNG, not a .sprites/ path, fallback to the atlas
@@ -293,15 +293,15 @@ public abstract class CardModel : AbstractModel
 		}
 	}
 
-	public Texture2D AncientTextBg => ResourceLoader.Load<Texture2D>(AncientTextBgPath, null, ResourceLoader.CacheMode.Reuse);
+	public Texture2D AncientTextBg => PreloadManager.Cache.GetOrLoadTexture2D(AncientTextBgPath);
 
-	public Texture2D AncientBorder => ResourceLoader.Load<Texture2D>(AncientBorderPath, null, ResourceLoader.CacheMode.Reuse);
+	public Texture2D AncientBorder => PreloadManager.Cache.GetOrLoadTexture2D(AncientBorderPath);
 
-	public Texture2D PortraitBorder => ResourceLoader.Load<Texture2D>(PortraitBorderPath, null, ResourceLoader.CacheMode.Reuse);
+	public Texture2D PortraitBorder => PreloadManager.Cache.GetOrLoadTexture2D(PortraitBorderPath);
 
 	private string EnergyIconPath => VisualCardPool.EnergyIconPath;
 
-	public Texture2D EnergyIcon => ResourceLoader.Load<Texture2D>(EnergyIconPath, null, ResourceLoader.CacheMode.Reuse);
+	public Texture2D EnergyIcon => PreloadManager.Cache.GetOrLoadTexture2D(EnergyIconPath);
 
 	protected IHoverTip EnergyHoverTip => HoverTipFactory.ForEnergy(this);
 

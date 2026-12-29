@@ -50,25 +50,44 @@ public class NFpsPaginator : NPaginator, IResettableSettingNode
 	public override void _Ready()
 	{
 		ConnectSignals();
-		_options.Add("24");
-		_options.Add("30");
-		_options.Add("59");
-		_options.Add("60");
-		_options.Add("75");
-		_options.Add("90");
-		_options.Add("120");
-		_options.Add("144");
-		_options.Add("165");
-		_options.Add("240");
-		_options.Add("360");
-		_options.Add("500");
+		if (MobileDevice.IsMobile)
+		{
+			// Only expose integer divisors of the panel refresh rate (60Hz / 120Hz ProMotion) on iOS
+			// so CAMetalLayer presentation pacing never judders on non-divisor caps like 59/75/90/144.
+			_options.Add("30");
+			_options.Add("60");
+			if (MobileGraphicsProfile.EffectiveMaxFrameRate >= 120)
+			{
+				_options.Add("120");
+			}
+		}
+		else
+		{
+			_options.Add("24");
+			_options.Add("30");
+			_options.Add("59");
+			_options.Add("60");
+			_options.Add("75");
+			_options.Add("90");
+			_options.Add("120");
+			_options.Add("144");
+			_options.Add("165");
+			_options.Add("240");
+			_options.Add("360");
+			_options.Add("500");
+		}
 		SetFromSettings();
 	}
 
 	public void SetFromSettings()
 	{
-		int num = _options.IndexOf(SaveManager.Instance.SettingsSave.FpsLimit.ToString());
-		_currentIndex = ((num != -1) ? num : 3);
+		int clamped = MobileGraphicsProfile.ClampFrameRate(SaveManager.Instance.SettingsSave.FpsLimit);
+		int num = _options.IndexOf(clamped.ToString());
+		if (num == -1)
+		{
+			num = _options.IndexOf("60");
+		}
+		_currentIndex = ((num != -1) ? num : 0);
 		_label.SetTextAutoSize(_options[_currentIndex]);
 	}
 

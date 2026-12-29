@@ -31,6 +31,7 @@ public static class AudioExtensionProbe
 	private const string FmodExtensionPath = "res://addons/fmod/fmod.gdextension";
 	private const string SpineExtensionPath = "res://addons/spine/spine_godot_extension.gdextension";
 	private const string DumpPath = "user://audioprobe.txt";
+	private const string ForceProbeMarkerPath = "user://enable_audioprobe.txt";
 
 	private static bool _done;
 	private static readonly StringBuilder _dump = new StringBuilder(8192);
@@ -42,6 +43,12 @@ public static class AudioExtensionProbe
 			return;
 		}
 		_done = true;
+		// Skip expensive 5-dylib dlopen/dlclose diagnostics and disk dumps on healthy startups unless
+		// explicitly requested via marker file or an expected native GDExtension is missing.
+		if (!Godot.FileAccess.FileExists(ForceProbeMarkerPath) && ClassDB.ClassExists("SpineSprite") && ClassDB.ClassExists("FmodServer"))
+		{
+			return;
+		}
 		try
 		{
 			Probe();

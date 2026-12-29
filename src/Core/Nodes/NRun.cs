@@ -175,6 +175,47 @@ public class NRun : Control
 
 	public ScreenStateTracker ScreenStateTracker { get; private set; }
 
+	private bool _roomOccludedByMap;
+
+	private bool _roomOccludedByCapstone;
+
+	private bool _roomOcclusionSuspended;
+
+	/// <summary>
+	/// Hides the underlying room canvas tree (combat particles, Spine skeletons, screen-texture shaders)
+	/// while an opaque full-screen Map or Capstone panel completely covers the screen, eliminating double
+	/// full-frame GPU rendering without pausing async tasks or room timers.
+	/// </summary>
+	public void SetRoomOccludedByMap(bool occluded)
+	{
+		_roomOccludedByMap = occluded;
+		RefreshUnderlyingRoomVisibility();
+	}
+
+	public void SetRoomOccludedByCapstone(bool occluded)
+	{
+		_roomOccludedByCapstone = occluded;
+		RefreshUnderlyingRoomVisibility();
+	}
+
+	public void SetRoomOcclusionSuspended(bool suspended)
+	{
+		_roomOcclusionSuspended = suspended;
+		RefreshUnderlyingRoomVisibility();
+	}
+
+	private void RefreshUnderlyingRoomVisibility()
+	{
+		if (_roomContainer != null && GodotObject.IsInstanceValid(_roomContainer))
+		{
+			bool shouldShow = _roomOcclusionSuspended || (!_roomOccludedByMap && !_roomOccludedByCapstone);
+			if (_roomContainer.Visible != shouldShow)
+			{
+				_roomContainer.Visible = shouldShow;
+			}
+		}
+	}
+
 	public static NRun Create(RunState state)
 	{
 		NRun nRun = PreloadManager.Cache.GetScene("res://scenes/run.tscn").Instantiate<NRun>(PackedScene.GenEditState.Disabled);

@@ -53,7 +53,17 @@ public class NFullscreenHoverTip : Control
 	{
 		Connect(Control.SignalName.MouseEntered, Callable.From(OnHovered));
 		Connect(Control.SignalName.MouseExited, Callable.From(OnUnhovered));
-		_hoverTip = new HoverTip(new LocString("settings_ui", "FULLSCREEN_HEADER"), new LocString("settings_ui", "FULLSCREEN_DESCRIPTION"));
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile)
+		{
+			bool isZh = LocManager.Instance.Language.StartsWith("zh", System.StringComparison.OrdinalIgnoreCase);
+			_hoverTip = isZh
+				? new HoverTip("MOBILE_DESIGN_CANVAS_TIP", "高性能渲染 (1080p)", "以 1920x1080 标准设计画布渲染，可大幅降低高分屏 GPU 发热与耗电；关闭则使用屏幕原生视网膜分辨率。")
+				: new HoverTip("MOBILE_DESIGN_CANVAS_TIP", "1080p High-Perf Canvas", "Renders at the 1920x1080 design canvas to significantly reduce GPU heat and battery drain. Turn off for full native Retina resolution.");
+		}
+		else
+		{
+			_hoverTip = new HoverTip(new LocString("settings_ui", "FULLSCREEN_HEADER"), new LocString("settings_ui", "FULLSCREEN_DESCRIPTION"));
+		}
 	}
 
 	private void OnHovered()

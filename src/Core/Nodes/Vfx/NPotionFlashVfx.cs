@@ -69,7 +69,9 @@ public class NPotionFlashVfx : Node2D
 
 	public override void _Ready()
 	{
-		GetNode<SubViewport>("SubViewport").AddChildSafely(_flash);
+		SubViewport subViewport = GetNode<SubViewport>("SubViewport");
+		subViewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+		subViewport.AddChildSafely(_flash);
 		_flash.Position = Vector2.Zero;
 		TaskHelper.RunSafely(FlashAndFree());
 	}

@@ -230,7 +230,7 @@ public class NSettingsScreen : NSubmenu
 			GetNode<Control>("%Modding").Visible = true;
 			GetNode<Control>("%ModdingDivider").Visible = true;
 		}
-		if (PlatformUtil.GetSupportedWindowMode() == SupportedWindowMode.FullscreenOnly)
+		if (PlatformUtil.GetSupportedWindowMode() == SupportedWindowMode.FullscreenOnly && !MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile)
 		{
 			GetNode<Control>("%Fullscreen").Visible = false;
 			GetNode<Control>("%FullscreenDivider").Visible = false;
@@ -275,7 +275,15 @@ public class NSettingsScreen : NSubmenu
 		LocHelper(content.GetNode<Node>("Credits"), new LocString("settings_ui", "CREDITS"));
 		LocHelper(content.GetNode<Node>("ResetGameplay"), new LocString("settings_ui", "RESET_DEFAULT"));
 		Node content2 = GetNode<NSettingsPanel>("%GraphicsSettings").Content;
-		LocHelper(content2.GetNode<Node>("Fullscreen"), new LocString("settings_ui", "FULLSCREEN"));
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile)
+		{
+			bool isZh = LocManager.Instance.Language.StartsWith("zh", System.StringComparison.OrdinalIgnoreCase);
+			content2.GetNode<Node>("Fullscreen").GetNode<MegaRichTextLabel>("Label").Text = (isZh ? "高性能渲染 (1080p)" : "1080p High-Perf Canvas");
+		}
+		else
+		{
+			LocHelper(content2.GetNode<Node>("Fullscreen"), new LocString("settings_ui", "FULLSCREEN"));
+		}
 		LocHelper(content2.GetNode<Node>("DisplaySelection"), new LocString("settings_ui", "DISPLAY_SELECTION"));
 		LocHelper(content2.GetNode<Node>("WindowedResolution"), new LocString("settings_ui", "RESOLUTION"));
 		LocHelper(content2.GetNode<Node>("AspectRatio"), new LocString("settings_ui", "ASPECT_RATIO"));

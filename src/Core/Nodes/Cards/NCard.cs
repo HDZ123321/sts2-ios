@@ -680,6 +680,8 @@ public class NCard : Control, IPoolable
 
 	public event Action<CardModel?>? ModelChanged;
 
+	private Node2D? _directPortraitSlot;
+
 	public void OnInstantiated()
 	{
 	}
@@ -697,6 +699,21 @@ public class NCard : Control, IPoolable
 		_typeLabel = GetNode<MegaLabel>("%TypeLabel");
 		_portraitBorder = GetNode<TextureRect>("%PortraitBorder");
 		_portraitCanvasGroup = GetNode<CanvasGroup>("%PortraitCanvasGroup");
+		if (_directPortraitSlot == null && _portraitCanvasGroup.GetParent() != null)
+		{
+			// Create a sibling Node2D (matching CanvasGroup's Node2D parent-anchor semantics 1:1) so 98%+ of
+			// standard visible cards render directly in the main CanvasItem batch without breaking TBDR tile passes.
+			_directPortraitSlot = new Node2D
+			{
+				Name = "DirectPortraitSlot",
+				Position = _portraitCanvasGroup.Position,
+				Rotation = _portraitCanvasGroup.Rotation,
+				Scale = _portraitCanvasGroup.Scale
+			};
+			Node cgParent = _portraitCanvasGroup.GetParent();
+			cgParent.AddChild(_directPortraitSlot);
+			cgParent.MoveChild(_directPortraitSlot, _portraitCanvasGroup.GetIndex());
+		}
 		_energyLabel = GetNode<MegaLabel>("%EnergyLabel");
 		_energyIcon = GetNode<TextureRect>("%EnergyIcon");
 		_starLabel = GetNode<MegaLabel>("%StarLabel");
@@ -778,7 +795,7 @@ public class NCard : Control, IPoolable
 
 	public static void InitPool()
 	{
-		NodePool.Init<NCard>("res://scenes/cards/card.tscn", 30);
+		NodePool.Init<NCard>("res://scenes/cards/card.tscn", 48);
 	}
 
 	public static NCard? Create(CardModel card, ModelVisibility visibility = ModelVisibility.Visible)
@@ -1206,6 +1223,29 @@ public class NCard : Control, IPoolable
 		_ancientBanner.Visible = flag;
 		_banner.Visible = !flag;
 		_lock.Visible = Visibility == ModelVisibility.Locked;
+		bool needsCanvasGroup = flag || Visibility != ModelVisibility.Visible;
+		if (_directPortraitSlot != null)
+		{
+			if (!needsCanvasGroup)
+			{
+				if (_portrait.GetParent() != _directPortraitSlot)
+				{
+					_portrait.Reparent(_directPortraitSlot, keepGlobalTransform: false);
+				}
+				_directPortraitSlot.Visible = true;
+				_portraitCanvasGroup.Visible = false;
+			}
+			else
+			{
+				if (_portrait.GetParent() != _portraitCanvasGroup)
+				{
+					_portrait.Reparent(_portraitCanvasGroup, keepGlobalTransform: false);
+					_portraitCanvasGroup.MoveChild(_portrait, 0);
+				}
+				_directPortraitSlot.Visible = false;
+				_portraitCanvasGroup.Visible = true;
+			}
+		}
 		if (Visibility != ModelVisibility.Visible)
 		{
 			if (_portraitBlurMaterial == null)

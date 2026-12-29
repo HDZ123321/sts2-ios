@@ -148,7 +148,7 @@ public class NGridCardHolder : NCardHolder, IPoolable
 
 	public static void InitPool()
 	{
-		NodePool.Init<NGridCardHolder>(ScenePath, 30);
+		NodePool.Init<NGridCardHolder>(ScenePath, 48);
 	}
 
 	public static NGridCardHolder? Create(NCard cardNode)
@@ -273,6 +273,7 @@ public class NGridCardHolder : NCardHolder, IPoolable
 			base.Modulate = Colors.White;
 			base.Visible = true;
 			SetClickable(isClickable: true);
+			base.Hitbox.ForceClearTouchFocus();
 			base.Hitbox.MouseDefaultCursorShape = CursorShape.Arrow;
 			_isPreviewingUpgrade = false;
 			if (CardLibraryStats != null)

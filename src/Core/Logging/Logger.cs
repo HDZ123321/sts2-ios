@@ -39,7 +39,8 @@ public class Logger
 
 	static Logger()
 	{
-		GlobalLogLevel = LogLevel.Info;
+		LogLevel defaultLevel = (OS.HasFeature("mobile") && !OS.HasFeature("editor") && !Godot.FileAccess.FileExists("user://enable_info_logs.txt")) ? LogLevel.Warn : LogLevel.Info;
+		GlobalLogLevel = defaultLevel;
 		_lockObj = new object();
 		_isRunningFromGodotEditor = GetIsRunningFromGodotEditor();
 		ILogPrinter logPrinter2;
@@ -58,19 +59,19 @@ public class Logger
 		{
 			{
 				LogType.Network,
-				LogLevel.Info
+				defaultLevel
 			},
 			{
 				LogType.Actions,
-				LogLevel.Info
+				defaultLevel
 			},
 			{
 				LogType.Generic,
-				LogLevel.Info
+				defaultLevel
 			},
 			{
 				LogType.GameSync,
-				LogLevel.Info
+				defaultLevel
 			}
 		};
 		string[] commandLineArgs = System.Environment.GetCommandLineArgs();
@@ -107,6 +108,10 @@ public class Logger
 
 	public void LogMessage(LogLevel level, string text, int skipFrames)
 	{
+		if (!WillLog(level))
+		{
+			return;
+		}
 		skipFrames++;
 		string text2 = ((Context != null) ? ("[" + Context + "] " + text) : text);
 		LogMessage(level, _logType, text2, skipFrames);

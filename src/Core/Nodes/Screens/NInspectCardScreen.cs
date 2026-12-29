@@ -223,6 +223,10 @@ public class NInspectCardScreen : Control, IScreenContext
 		return PreloadManager.Cache.GetScene(_scenePath).Instantiate<NInspectCardScreen>(PackedScene.GenEditState.Disabled);
 	}
 
+	private bool _touchSwipeTracking;
+
+	private Vector2 _touchSwipeStart;
+
 	public override void _Ready()
 	{
 		_card = GetNode<NCard>("Card");
@@ -245,7 +249,10 @@ public class NInspectCardScreen : Control, IScreenContext
 		_upgradeTickbox = GetNode<NTickbox>("%Upgrade");
 		_upgradeTickbox.IsTicked = false;
 		_upgradeTickbox.Connect(NTickbox.SignalName.Toggled, Callable.From<NTickbox>(ToggleShowUpgrade));
-		GetNode<MegaLabel>("%ShowUpgradeLabel").SetTextAutoSize(new LocString("card_selection", "VIEW_UPGRADES").GetFormattedText());
+		MegaLabel showUpgradeLabel = GetNode<MegaLabel>("%ShowUpgradeLabel");
+		showUpgradeLabel.SetTextAutoSize(new LocString("card_selection", "VIEW_UPGRADES").GetFormattedText());
+		showUpgradeLabel.MouseFilter = MouseFilterEnum.Stop;
+		showUpgradeLabel.Connect(Control.SignalName.GuiInput, Callable.From<InputEvent>(OnShowUpgradeLabelGuiInput));
 		_rightButton.Disable();
 		_leftButton.Disable();
 		_upgradeTickbox.Disable();
@@ -320,10 +327,50 @@ public class NInspectCardScreen : Control, IScreenContext
 		}
 	}
 
+	private void OnShowUpgradeLabelGuiInput(InputEvent inputEvent)
+	{
+		if (_upgradeTickbox.IsEnabled && inputEvent is InputEventMouseButton { ButtonIndex: MouseButton.Left } mb && mb.IsReleased())
+		{
+			_upgradeTickbox.ForceToggleTick();
+			GetViewport()?.SetInputAsHandled();
+		}
+	}
+
 	public override void _Input(InputEvent inputEvent)
 	{
 		if (!NDevConsole.IsConsoleVisible && ActiveScreenContext.Instance.IsCurrent(this))
 		{
+			if (inputEvent is InputEventScreenTouch touch)
+			{
+				if (touch.Pressed)
+				{
+					_touchSwipeTracking = true;
+					_touchSwipeStart = touch.Position;
+				}
+				else
+				{
+					_touchSwipeTracking = false;
+				}
+			}
+			else if (_touchSwipeTracking && inputEvent is InputEventScreenDrag drag)
+			{
+				Vector2 delta = drag.Position - _touchSwipeStart;
+				if (Mathf.Abs(delta.X) >= 90f && Mathf.Abs(delta.X) > Mathf.Abs(delta.Y) * 1.35f)
+				{
+					_touchSwipeTracking = false;
+					MegaCrit.Sts2.Core.Touch.TouchInputAdapter.SuppressCurrentLeftRelease();
+					if (delta.X > 0f)
+					{
+						OnLeftButtonReleased();
+					}
+					else
+					{
+						OnRightButtonReleased();
+					}
+					GetViewport()?.SetInputAsHandled();
+					return;
+				}
+			}
 			if (inputEvent.IsActionPressed(MegaInput.right))
 			{
 				OnRightButtonReleased();

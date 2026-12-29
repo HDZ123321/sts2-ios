@@ -69,7 +69,7 @@ public abstract class PotionModel : AbstractModel
 
 	public string ImagePath => PackedImagePath;
 
-	public Texture2D Image => ResourceLoader.Load<Texture2D>(PackedImagePath, null, ResourceLoader.CacheMode.Reuse);
+	public Texture2D Image => MegaCrit.Sts2.Core.Assets.PreloadManager.Cache.GetOrLoadTexture2D(PackedImagePath);
 
 	public string? OutlinePath
 	{

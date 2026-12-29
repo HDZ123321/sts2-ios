@@ -43,10 +43,11 @@ public class PrefsSave : ISaveSchema
 	public bool IsLongPressEnabled { get; set; } = DefaultIsLongPressEnabled;
 
 	/// <summary>
-	/// Long press is the only way to get a right-click on a touch-only device, so it has to be
-	/// on by default there. Desktop keeps it off so a held mouse button stays a held mouse button.
+	/// Controls whether the End Turn button requires a 0.5s press-and-hold bar instead of a normal tap.
+	/// Must default to false on all platforms: TouchInputAdapter handles right-click inspection independently,
+	/// whereas enabling this makes single taps on End Turn silently cancel.
 	/// </summary>
-	public static bool DefaultIsLongPressEnabled => MobileDevice.IsTouchOnly;
+	public static bool DefaultIsLongPressEnabled => false;
 
 	[JsonPropertyName("text_effects_enabled")]
 	public bool TextEffectsEnabled { get; set; } = true;

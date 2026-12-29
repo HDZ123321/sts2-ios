@@ -215,6 +215,10 @@ public class NPingButton : NButton
 
 	protected override string[] Hotkeys => new string[1] { MegaInput.select };
 
+	private Callable _viewportResizeCallable;
+
+	private bool _viewportResizeConnected;
+
 	public override void _Ready()
 	{
 		ConnectSignals();
@@ -222,11 +226,25 @@ public class NPingButton : NButton
 		_image = GetNode<TextureRect>("Visuals/Image");
 		_label = GetNode<MegaLabel>("Visuals/Label");
 		_viewport = GetViewport();
+		_viewportResizeCallable = Callable.From(OnViewportSizeChanged);
+		if (_viewport != null)
+		{
+			_viewport.Connect(Viewport.SignalName.SizeChanged, _viewportResizeCallable);
+			_viewportResizeConnected = true;
+		}
 		_hsv = (ShaderMaterial)_image.Material;
 		LocString locString = new LocString("gameplay_ui", "PING_BUTTON");
 		_label.SetTextAutoSize(locString.GetFormattedText());
 		base.Position = HidePos;
 		Disable();
+	}
+
+	private void OnViewportSizeChanged()
+	{
+		if (_positionTween == null || !_positionTween.IsRunning())
+		{
+			base.Position = ((_state == State.Hidden) ? HidePos : ShowPos);
+		}
 	}
 
 	public override void _EnterTree()
@@ -406,6 +424,11 @@ public class NPingButton : NButton
 	public override void _ExitTree()
 	{
 		base._ExitTree();
+		if (_viewportResizeConnected && GodotObject.IsInstanceValid(_viewport))
+		{
+			_viewport.Disconnect(Viewport.SignalName.SizeChanged, _viewportResizeCallable);
+			_viewportResizeConnected = false;
+		}
 		_showCancelTokenSource?.Cancel();
 		_showCancelTokenSource = null;
 		CombatManager.Instance.AboutToSwitchToEnemyTurn -= OnAboutToSwitchToEnemyTurn;

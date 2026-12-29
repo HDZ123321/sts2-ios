@@ -234,6 +234,8 @@ public abstract class NMerchantSlot : Control
 
 	private float? _originalVisualPosition;
 
+	private static NMerchantSlot? _mobilePreviewSlot;
+
 	private HoveredEventHandler backing_Hovered;
 
 	private UnhoveredEventHandler backing_Unhovered;
@@ -330,6 +332,10 @@ public abstract class NMerchantSlot : Control
 
 	public override void _ExitTree()
 	{
+		if (_mobilePreviewSlot == this)
+		{
+			_mobilePreviewSlot = null;
+		}
 		if (IsInitialized)
 		{
 			Disconnect(SignalName.Unhovered, Callable.From<NMerchantSlot>(OnMerchantHandUnhovered));
@@ -367,6 +373,25 @@ public abstract class NMerchantSlot : Control
 		{
 			if (inputEventMouseButton.ButtonIndex == MouseButton.Left)
 			{
+				if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly && _mobilePreviewSlot != this)
+				{
+					if (_mobilePreviewSlot != null && GodotObject.IsInstanceValid(_mobilePreviewSlot))
+					{
+						_mobilePreviewSlot._hitbox.ForceClearTouchFocus();
+						_mobilePreviewSlot.OnUnfocus();
+					}
+					_mobilePreviewSlot = this;
+					_hitbox.KeepTouchFocusOnRelease = true;
+					OnFocus();
+					MegaCrit.Sts2.Core.Helpers.MobileHaptics.Selection();
+					return;
+				}
+				_hitbox.KeepTouchFocusOnRelease = false;
+				if (_mobilePreviewSlot == this)
+				{
+					_mobilePreviewSlot = null;
+				}
+				MegaCrit.Sts2.Core.Helpers.MobileHaptics.Light();
 				TaskHelper.RunSafely(OnSelected());
 			}
 			else

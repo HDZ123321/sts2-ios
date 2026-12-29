@@ -29,7 +29,7 @@ public abstract class WatcherStanceModel : AbstractModel
 
 	private string PackedIconPath => (Watcher.Code.Extensions.StringExtensions.RemovePrefix(base.Id.Entry).ToLowerInvariant() + ".png").PowerImagePath();
 
-	private Texture2D Icon => ResourceLoader.Load<Texture2D>(PackedIconPath, null, ResourceLoader.CacheMode.Reuse);
+	private Texture2D Icon => MegaCrit.Sts2.Core.Assets.PreloadManager.Cache.GetOrLoadTexture2D(PackedIconPath);
 
 	public HoverTip DumbHoverTip
 	{

@@ -383,6 +383,10 @@ public class NEndTurnButton : NButton
 
 	protected override string[] Hotkeys => new string[1] { MegaInput.endTurn };
 
+	private Callable _viewportResizeCallable;
+
+	private bool _viewportResizeConnected;
+
 	public override void _Ready()
 	{
 		ConnectSignals();
@@ -398,8 +402,22 @@ public class NEndTurnButton : NButton
 		Disable();
 		_combatUi = GetParent<NCombatUi>();
 		_viewport = GetViewport();
+		_viewportResizeCallable = Callable.From(OnViewportSizeChanged);
+		if (_viewport != null)
+		{
+			_viewport.Connect(Viewport.SignalName.SizeChanged, _viewportResizeCallable);
+			_viewportResizeConnected = true;
+		}
 		_glowTexture = PreloadManager.Cache.GetCompressedTexture2D(EndTurnButtonGlowPath);
 		_normalTexture = PreloadManager.Cache.GetCompressedTexture2D(EndTurnButtonPath);
+	}
+
+	private void OnViewportSizeChanged()
+	{
+		if (_positionTween == null || !_positionTween.IsRunning())
+		{
+			base.Position = ((_state == State.Hidden) ? HidePos : ShowPos);
+		}
 	}
 
 	public override void _EnterTree()
@@ -415,6 +433,14 @@ public class NEndTurnButton : NButton
 	public override void _ExitTree()
 	{
 		base._ExitTree();
+		if (_viewportResizeConnected)
+		{
+			_viewportResizeConnected = false;
+			if (_viewport != null && GodotObject.IsInstanceValid(_viewport) && _viewport.IsConnected(Viewport.SignalName.SizeChanged, _viewportResizeCallable))
+			{
+				_viewport.Disconnect(Viewport.SignalName.SizeChanged, _viewportResizeCallable);
+			}
+		}
 		_positionTween?.Kill();
 		_hoverTween?.Kill();
 		CombatManager.Instance.TurnStarted -= OnTurnStarted;

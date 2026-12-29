@@ -336,6 +336,8 @@ public class NCardGrid : Control
 
 	private bool _isDragging;
 
+	private TouchScrollInertia _scrollInertia;
+
 	private bool _scrollingEnabled = true;
 
 	private const float _topMargin = 80f;
@@ -707,6 +709,7 @@ public class NCardGrid : Control
 
 	public void SetScrollPosition(float scrollY)
 	{
+		_scrollInertia.Stop();
 		_targetDrag = scrollY;
 		_scrollContainer.Position = new Vector2(_scrollContainer.Position.X, scrollY);
 	}
@@ -717,6 +720,7 @@ public class NCardGrid : Control
 		if (!CanScroll)
 		{
 			_isDragging = false;
+			_scrollInertia.Stop();
 		}
 	}
 
@@ -731,9 +735,17 @@ public class NCardGrid : Control
 	/// <param name="inputEvent"></param>
 	private void ProcessMouseEvent(InputEvent inputEvent)
 	{
-		if (_isDragging && inputEvent is InputEventMouseMotion inputEventMouseMotion)
+		if (inputEvent is InputEventScreenDrag inputEventScreenDrag)
+		{
+			if (_isDragging)
+			{
+				_scrollInertia.TrackScreenDrag(inputEventScreenDrag.ScreenVelocity.Y, GetViewport());
+			}
+		}
+		else if (_isDragging && inputEvent is InputEventMouseMotion inputEventMouseMotion)
 		{
 			_targetDrag += inputEventMouseMotion.Relative.Y;
+			_scrollInertia.TrackMouseDelta(inputEventMouseMotion.Relative.Y);
 		}
 		else
 		{
@@ -745,6 +757,7 @@ public class NCardGrid : Control
 			{
 				if (inputEventMouseButton.Pressed)
 				{
+					_scrollInertia.OnPress();
 					_isDragging = true;
 					_startDrag = _scrollContainer.Position.Y;
 					_targetDrag = _startDrag;
@@ -752,11 +765,13 @@ public class NCardGrid : Control
 				else
 				{
 					_isDragging = false;
+					_scrollInertia.BeginFling();
 				}
 			}
 			else if (!inputEventMouseButton.Pressed)
 			{
 				_isDragging = false;
+				_scrollInertia.Stop();
 			}
 		}
 	}
@@ -767,13 +782,19 @@ public class NCardGrid : Control
 	/// <param name="inputEvent"></param>
 	private void ProcessScrollEvent(InputEvent inputEvent)
 	{
-		_targetDrag += ScrollHelper.GetDragForScrollEvent(inputEvent);
+		float wheelDelta = ScrollHelper.GetDragForScrollEvent(inputEvent);
+		if (wheelDelta != 0f)
+		{
+			_scrollInertia.Stop();
+			_targetDrag += wheelDelta;
+		}
 	}
 
 	private void ProcessGuiFocus(Control focusedControl)
 	{
 		if (IsVisibleInTree() && CanScroll && NControllerManager.Instance.IsUsingDirectionalNavigation && focusedControl.GetParent() == _scrollContainer)
 		{
+			_scrollInertia.Stop();
 			float value = 0f - focusedControl.Position.Y + base.Size.Y * 0.5f;
 			float min = Math.Min(Math.Min(ScrollLimitTop, ScrollLimitBottom), 0f);
 			float max = Math.Max(Math.Min(ScrollLimitTop, ScrollLimitBottom), 0f);
@@ -784,6 +805,7 @@ public class NCardGrid : Control
 
 	private void UpdateScrollPosition(double delta)
 	{
+		_scrollInertia.Advance(delta, _isDragging, _scrollbarPressed, ScrollLimitBottom, ScrollLimitTop, ref _targetDrag);
 		float num = _scrollContainer.Position.Y;
 		if (Math.Abs(num - _targetDrag) > 0.1f)
 		{
@@ -989,7 +1011,23 @@ public class NCardGrid : Control
 			foreach (NGridCardHolder item in cardRow)
 			{
 				item.Name = string.Concat(item.Name, "-OLD");
-				item.QueueFreeSafely();
+				if (NGame.IsMainThread())
+				{
+					// Detach the NCard via Clear() BEFORE removing the holder from the tree so NGridCardHolder._ExitTree
+					// does not schedule a duplicate deferred QueueFreeSafely() on the same pooled card.
+					NCard? prevCard = item.CardNode;
+					item.Clear();
+					item.GetParent()?.RemoveChild(item);
+					if (prevCard != null && GodotObject.IsInstanceValid(prevCard))
+					{
+						MegaCrit.Sts2.Core.Nodes.Pooling.NodePool.Free(prevCard);
+					}
+					MegaCrit.Sts2.Core.Nodes.Pooling.NodePool.Free(item);
+				}
+				else
+				{
+					item.QueueFreeSafely();
+				}
 			}
 		}
 		_cardRows.Clear();

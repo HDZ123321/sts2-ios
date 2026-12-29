@@ -175,6 +175,21 @@ public class NEnergyCounter : Control
 		_label = GetNode<MegaLabel>("Label");
 		_layers = GetNode<Control>("%Layers");
 		_rotationLayers = GetNode<Control>("%RotationLayers");
+		int rotCount = _rotationLayers.GetChildCount();
+		_cachedRotationChildren = new Control[rotCount];
+		for (int i = 0; i < rotCount; i++)
+		{
+			_cachedRotationChildren[i] = _rotationLayers.GetChild<Control>(i);
+		}
+		List<Control> layerList = new List<Control>(_layers.GetChildCount());
+		for (int j = 0; j < _layers.GetChildCount(); j++)
+		{
+			if (_layers.GetChild(j) is Control c)
+			{
+				layerList.Add(c);
+			}
+		}
+		_cachedLayerChildren = layerList.ToArray();
 		_backVfx = GetNode<NParticlesContainer>("%EnergyVfxBack");
 		_frontVfx = GetNode<NParticlesContainer>("%EnergyVfxFront");
 		LocString locString = new LocString("static_hover_tips", "ENERGY_COUNT.description");
@@ -214,6 +229,10 @@ public class NEnergyCounter : Control
 		RefreshLabel();
 	}
 
+	private Control[] _cachedRotationChildren = System.Array.Empty<Control>();
+
+	private Control[] _cachedLayerChildren = System.Array.Empty<Control>();
+
 	private void RefreshLabel()
 	{
 		PlayerCombatState playerCombatState = _player.PlayerCombatState;
@@ -221,13 +240,13 @@ public class NEnergyCounter : Control
 		_label.AddThemeColorOverride(ThemeConstants.Label.FontColor, (playerCombatState.Energy == 0) ? StsColors.red : StsColors.cream);
 		_label.AddThemeColorOverride(ThemeConstants.Label.FontOutlineColor, (playerCombatState.Energy == 0) ? StsColors.unplayableEnergyCostOutline : OutlineColor);
 		Material material = ((playerCombatState.Energy == 0) ? PreloadManager.Cache.GetMaterial("res://materials/ui/energy_orb_dark.tres") : null);
-		foreach (Control item in _layers.GetChildren().OfType<Control>())
+		for (int i = 0; i < _cachedLayerChildren.Length; i++)
 		{
-			item.Material = material;
+			_cachedLayerChildren[i].Material = material;
 		}
-		foreach (Control item2 in _rotationLayers.GetChildren().OfType<Control>())
+		for (int j = 0; j < _cachedRotationChildren.Length; j++)
 		{
-			item2.Material = material;
+			_cachedRotationChildren[j].Material = material;
 		}
 		_layers.Modulate = ((playerCombatState.Energy == 0) ? Colors.DarkGray : Colors.White);
 	}
@@ -243,10 +262,14 @@ public class NEnergyCounter : Control
 
 	public override void _Process(double delta)
 	{
-		float num = ((_player.PlayerCombatState.Energy == 0) ? 5f : 30f);
-		for (int i = 0; i < _rotationLayers.GetChildCount(); i++)
+		if (!IsVisibleInTree())
 		{
-			_rotationLayers.GetChild<Control>(i).RotationDegrees += (float)delta * num * (float)(i + 1);
+			return;
+		}
+		float num = ((_player.PlayerCombatState.Energy == 0) ? 5f : 30f);
+		for (int i = 0; i < _cachedRotationChildren.Length; i++)
+		{
+			_cachedRotationChildren[i].RotationDegrees += (float)delta * num * (float)(i + 1);
 		}
 	}
 

@@ -547,6 +547,8 @@ public class NMapScreen : Control, IScreenContext, INetCursorPositionTranslator
 
 	private bool _isDragging;
 
+	private MegaCrit.Sts2.Core.Nodes.GodotExtensions.TouchScrollInertia _scrollInertia;
+
 	private bool _hasPlayedAnimation;
 
 	private readonly Dictionary<MapCoord, NMapPoint> _mapPointDictionary = new Dictionary<MapCoord, NMapPoint>();
@@ -607,7 +609,19 @@ public class NMapScreen : Control, IScreenContext, INetCursorPositionTranslator
 
 	public bool IsDebugTravelEnabled { get; private set; }
 
-	private float MapLegendX => base.Size.X * 0.8f;
+	private float MapLegendX
+	{
+		get
+		{
+			float defaultX = base.Size.X * 0.8f;
+			if (NGame.Instance == null || _mapLegend == null || _mapLegend.Size.X <= 0f)
+			{
+				return defaultX;
+			}
+			float maxSafeX = NGame.Instance.SafeAreaRect.End.X - _mapLegend.Size.X - 20f;
+			return Mathf.Min(defaultX, maxSafeX);
+		}
+	}
 
 	public bool IsTraveling { get; set; }
 
@@ -690,6 +704,8 @@ public class NMapScreen : Control, IScreenContext, INetCursorPositionTranslator
 		_mapClearButton = GetNode<NMapClearButton>("%ClearButton");
 		_mapClearButton.Connect(NClickableControl.SignalName.Released, Callable.From<NButton>(OnClearMapDrawingButtonPressed));
 		_shareButton.Initialize(this, _mapContainer, _mapBgContainer);
+		NSafeAreaFit.Watch(_drawingTools);
+		NSafeAreaFit.Watch(_shareButton);
 		RunManager.Instance.MapSelectionSynchronizer.PlayerVoteChanged += OnPlayerVoteChanged;
 		RunManager.Instance.MapSelectionSynchronizer.PlayerVoteCancelled += OnPlayerVoteCancelled;
 		RunManager.Instance.FlavorSynchronizer.MapPingReceived += PingMapCoord;
@@ -1149,8 +1165,14 @@ public class NMapScreen : Control, IScreenContext, INetCursorPositionTranslator
 
 	private void UpdateScrollPosition(double delta)
 	{
+		float targetY = _targetDragPos.Y;
+		_scrollInertia.Advance(delta, _isDragging, isScrollbarPressed: false, -600f, 1800f, ref targetY);
+		_targetDragPos.Y = targetY;
+
+		bool moved = false;
 		if (_mapContainer.Position != _targetDragPos)
 		{
+			moved = true;
 			float a = Mathf.Sign(_mapContainer.Position.Y - _targetDragPos.Y);
 			_mapContainer.Position = _mapContainer.Position.Lerp(_targetDragPos, (float)delta * 15f);
 			float b = Mathf.Sign(_mapContainer.Position.Y - _targetDragPos.Y);
@@ -1170,7 +1192,10 @@ public class NMapScreen : Control, IScreenContext, INetCursorPositionTranslator
 				_targetDragPos = _targetDragPos.Lerp(new Vector2(0f, 1800f), (float)delta * 12f);
 			}
 		}
-		NGame.Instance.RemoteCursorContainer.ForceUpdateAllCursors();
+		if (moved)
+		{
+			NGame.Instance.RemoteCursorContainer.ForceUpdateAllCursors();
+		}
 	}
 
 	public override void _GuiInput(InputEvent inputEvent)
@@ -1193,9 +1218,18 @@ public class NMapScreen : Control, IScreenContext, INetCursorPositionTranslator
 		{
 			return;
 		}
+		if (inputEvent is InputEventScreenDrag inputEventScreenDrag)
+		{
+			if (_isDragging)
+			{
+				_scrollInertia.TrackScreenDrag(inputEventScreenDrag.ScreenVelocity.Y, GetViewport());
+			}
+			return;
+		}
 		if (_isDragging && inputEvent is InputEventMouseMotion inputEventMouseMotion)
 		{
 			_targetDragPos += new Vector2(0f, inputEventMouseMotion.Relative.Y);
+			_scrollInertia.TrackMouseDelta(inputEventMouseMotion.Relative.Y);
 		}
 		else if (inputEvent is InputEventMouseButton inputEventMouseButton)
 		{
@@ -1203,6 +1237,7 @@ public class NMapScreen : Control, IScreenContext, INetCursorPositionTranslator
 			{
 				if (inputEventMouseButton.Pressed && CanScroll())
 				{
+					_scrollInertia.OnPress();
 					_isDragging = true;
 					_startDragPos = _mapContainer.Position;
 					_targetDragPos = _startDragPos;
@@ -1211,11 +1246,13 @@ public class NMapScreen : Control, IScreenContext, INetCursorPositionTranslator
 				else
 				{
 					_isDragging = false;
+					_scrollInertia.BeginFling();
 				}
 			}
 			else if (!inputEventMouseButton.Pressed)
 			{
 				_isDragging = false;
+				_scrollInertia.Stop();
 			}
 		}
 		if (inputEvent is InputEventMouseMotion inputEventMouseMotion2 && Drawings.IsLocalDrawing())
@@ -1229,6 +1266,12 @@ public class NMapScreen : Control, IScreenContext, INetCursorPositionTranslator
 	/// </summary>
 	private void ProcessMouseDrawingEvent(InputEvent inputEvent)
 	{
+		// On touch-only devices, TouchInputAdapter synthesizes a right-click on long press for inspecting
+		// history/nodes; drawing on mobile must only be entered explicitly via the drawing toolbar buttons.
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly)
+		{
+			return;
+		}
 		if (!_isInputDisabled && (_actAnimTween == null || !_actAnimTween.IsRunning()) && _drawingInput == null && inputEvent is InputEventMouseButton { Pressed: not false } inputEventMouseButton)
 		{
 			if (inputEventMouseButton.ButtonIndex == MouseButton.Right)
@@ -1464,11 +1507,13 @@ public class NMapScreen : Control, IScreenContext, INetCursorPositionTranslator
 			EmitSignalClosed();
 			if (animateOut)
 			{
+				NRun.Instance?.SetRoomOccludedByMap(occluded: false);
 				TaskHelper.RunSafely(AnimClose());
 				SfxCmd.Play("event:/sfx/ui/map/map_close");
 			}
 			else
 			{
+				NRun.Instance?.SetRoomOccludedByMap(occluded: false);
 				base.Visible = false;
 				base.ProcessMode = ProcessModeEnum.Disabled;
 			}
@@ -1565,7 +1610,8 @@ public class NMapScreen : Control, IScreenContext, INetCursorPositionTranslator
 		drawingTools.Modulate = modulate;
 		_tween?.Kill();
 		_tween = CreateTween().SetParallel();
-		_tween.TweenProperty(_backstop, "modulate:a", 0.85f, 0.25);
+		float backstopAlpha = (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile ? 1f : 0.85f);
+		_tween.TweenProperty(_backstop, "modulate:a", backstopAlpha, 0.25);
 		_tween.TweenProperty(_mapContainer, "modulate", Colors.White, 0.25).From(StsColors.transparentBlack);
 		_tween.TweenProperty(_mapLegend, "modulate", Colors.White, 0.25).SetDelay(0.1);
 		_tween.TweenProperty(_mapLegend, "position:x", MapLegendX, 0.25).From(MapLegendX + 120f).SetEase(Tween.EaseType.Out)
@@ -1573,6 +1619,16 @@ public class NMapScreen : Control, IScreenContext, INetCursorPositionTranslator
 			.SetDelay(0.1);
 		_tween.TweenProperty(_drawingTools, "modulate", Colors.White, 0.25).SetDelay(0.2);
 		_tween.TweenProperty(_points, "modulate:a", 1f, 0.25).SetDelay(0.1);
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsMobile)
+		{
+			_tween.Connect(Tween.SignalName.Finished, Callable.From(delegate
+			{
+				if (IsOpen && base.Visible)
+				{
+					NRun.Instance?.SetRoomOccludedByMap(occluded: true);
+				}
+			}), 4u);
+		}
 		RecalculateTravelability();
 		if (_runState.VisitedMapCoords.Count != 0)
 		{

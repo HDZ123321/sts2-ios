@@ -86,6 +86,7 @@ public class NCombatBackground : Control
 			throw new InvalidOperationException("Layer node='" + layerName + "' not found in combat background scene.");
 		}
 		Control control = PreloadManager.Cache.GetScene(layerPath).Instantiate<Control>(PackedScene.GenEditState.Disabled);
+		MobileRenderOptimizer.TuneParticleSubtree(control);
 		control.Visible = true;
 		nodeOrNull.AddChildSafely(control);
 	}

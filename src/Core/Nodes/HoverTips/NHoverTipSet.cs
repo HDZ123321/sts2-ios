@@ -518,48 +518,104 @@ public class NHoverTipSet : Control
 
 	private void CorrectVerticalOverflow()
 	{
-		float y = NGame.Instance.GetViewportRect().Size.Y;
-		if (_textHoverTipContainer.GlobalPosition.Y + _textHoverTipContainer.Size.Y > y)
+		Rect2 bounds = ((NGame.Instance != null) ? NGame.Instance.SafeAreaRect : new Rect2(Vector2.Zero, new Vector2(1920f, 1080f)));
+		float minY = bounds.Position.Y + 6f;
+		float maxY = bounds.End.Y - 6f;
+		if (_textHoverTipContainer.GlobalPosition.Y + _textHoverTipContainer.Size.Y > maxY)
 		{
-			_textHoverTipContainer.GlobalPosition = new Vector2(_textHoverTipContainer.GlobalPosition.X, y - _textHoverTipContainer.Size.Y);
+			_textHoverTipContainer.GlobalPosition = new Vector2(_textHoverTipContainer.GlobalPosition.X, maxY - _textHoverTipContainer.Size.Y);
 		}
-		if (_cardHoverTipContainer.GlobalPosition.Y + _cardHoverTipContainer.Size.Y > y)
+		if (_textHoverTipContainer.GlobalPosition.Y < minY)
 		{
-			_cardHoverTipContainer.GlobalPosition = new Vector2(_cardHoverTipContainer.GlobalPosition.X, y - _cardHoverTipContainer.Size.Y);
+			_textHoverTipContainer.GlobalPosition = new Vector2(_textHoverTipContainer.GlobalPosition.X, minY);
+		}
+		if (_cardHoverTipContainer.GlobalPosition.Y + _cardHoverTipContainer.Size.Y > maxY)
+		{
+			_cardHoverTipContainer.GlobalPosition = new Vector2(_cardHoverTipContainer.GlobalPosition.X, maxY - _cardHoverTipContainer.Size.Y);
+		}
+		if (_cardHoverTipContainer.GlobalPosition.Y < minY)
+		{
+			_cardHoverTipContainer.GlobalPosition = new Vector2(_cardHoverTipContainer.GlobalPosition.X, minY);
 		}
 	}
 
 	private void CorrectHorizontalOverflow()
 	{
-		float x = NGame.Instance.GetViewportRect().Size.X;
+		Rect2 bounds = ((NGame.Instance != null) ? NGame.Instance.SafeAreaRect : new Rect2(Vector2.Zero, new Vector2(1920f, 1080f)));
+		float minX = bounds.Position.X + 8f;
+		float maxX = bounds.End.X - 8f;
 		Vector2 globalPosition = _cardHoverTipContainer.GlobalPosition;
 		float x2 = _cardHoverTipContainer.Size.X;
 		Vector2 globalPosition2 = _textHoverTipContainer.GlobalPosition;
 		float x3 = _textHoverTipContainer.Size.X;
-		if (globalPosition.X + x2 <= x && globalPosition2.X + x3 > x)
+		if (globalPosition.X + x2 <= maxX && globalPosition2.X + x3 > maxX)
 		{
 			float x4 = globalPosition.X - x3;
 			_textHoverTipContainer.GlobalPosition = new Vector2(x4, globalPosition.Y);
 		}
-		else if (globalPosition.X + x2 > x || globalPosition2.X + x3 > x)
+		else if (globalPosition.X + x2 > maxX || globalPosition2.X + x3 > maxX)
 		{
 			float x5 = globalPosition2.X + x3 - x2;
 			_cardHoverTipContainer.GlobalPosition = new Vector2(x5, globalPosition.Y);
 			_textHoverTipContainer.GlobalPosition += Vector2.Left * x2;
 		}
-		else if (globalPosition.X < 0f || globalPosition2.X < 0f)
+		else if (globalPosition.X < minX || globalPosition2.X < minX)
 		{
-			float x6 = globalPosition2.X;
+			float x6 = Mathf.Max(globalPosition2.X, minX);
 			_cardHoverTipContainer.GlobalPosition = new Vector2(x6, globalPosition.Y);
-			_textHoverTipContainer.GlobalPosition += Vector2.Right * x2;
+			_textHoverTipContainer.GlobalPosition = new Vector2(x6 + x2, _textHoverTipContainer.GlobalPosition.Y);
+		}
+		if (_textHoverTipContainer.Size.X > 0f)
+		{
+			float clampedTextX = Mathf.Clamp(_textHoverTipContainer.GlobalPosition.X, minX, Mathf.Max(minX, maxX - _textHoverTipContainer.Size.X));
+			_textHoverTipContainer.GlobalPosition = new Vector2(clampedTextX, _textHoverTipContainer.GlobalPosition.Y);
+		}
+		if (_cardHoverTipContainer.Size.X > 0f)
+		{
+			float clampedCardX = Mathf.Clamp(_cardHoverTipContainer.GlobalPosition.X, minX, Mathf.Max(minX, maxX - _cardHoverTipContainer.Size.X));
+			_cardHoverTipContainer.GlobalPosition = new Vector2(clampedCardX, _cardHoverTipContainer.GlobalPosition.Y);
 		}
 	}
 
 	public static void Clear()
 	{
-		foreach (Control key in _activeHoverTips.Keys)
+		if (_activeHoverTips.Count == 0)
 		{
-			Remove(key);
+			return;
+		}
+		List<Control> owners = new List<Control>(_activeHoverTips.Keys);
+		for (int i = 0; i < owners.Count; i++)
+		{
+			Remove(owners[i]);
+		}
+	}
+
+	/// <summary>
+	/// On touch-only devices, tapping empty canvas space dismisses lingering hover tips left behind by
+	/// non-button controls (creature intents, power icons, map history nodes) that never receive MouseExited.
+	/// </summary>
+	public static void DismissOrphanedTouchTips(Vector2 touchCanvasPos)
+	{
+		if (!MobileDevice.IsTouchOnly || _activeHoverTips.Count == 0)
+		{
+			return;
+		}
+		foreach (Control owner in _activeHoverTips.Keys)
+		{
+			if (GodotObject.IsInstanceValid(owner) && owner.IsVisibleInTree() && owner.GetGlobalRect().Grow(24f).HasPoint(touchCanvasPos))
+			{
+				return;
+			}
+		}
+		List<Control> owners = new List<Control>(_activeHoverTips.Keys);
+		for (int i = 0; i < owners.Count; i++)
+		{
+			Control owner = owners[i];
+			Remove(owner);
+			if (owner is MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl { KeepTouchFocusOnRelease: true } clickable && GodotObject.IsInstanceValid(clickable))
+			{
+				clickable.ForceClearTouchFocus();
+			}
 		}
 	}
 

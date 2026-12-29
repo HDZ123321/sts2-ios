@@ -86,16 +86,24 @@ public class CalmFrostStreakSpawner : Node2D
 
 	private Texture2D _texture;
 
+	private static CanvasItemMaterial? s_sharedAdditiveMat;
+
+	private readonly Stack<Sprite2D> _spritePool = new Stack<Sprite2D>(32);
+
 	public override void _Ready()
 	{
 		_s = 0.9f;
 		base.Position *= _s;
 		_rng = new RandomNumberGenerator();
 		_rng.Randomize();
-		_mat = new CanvasItemMaterial
+		if (s_sharedAdditiveMat == null || !GodotObject.IsInstanceValid(s_sharedAdditiveMat))
 		{
-			BlendMode = CanvasItemMaterial.BlendModeEnum.Add
-		};
+			s_sharedAdditiveMat = new CanvasItemMaterial
+			{
+				BlendMode = CanvasItemMaterial.BlendModeEnum.Add
+			};
+		}
+		_mat = s_sharedAdditiveMat;
 		StanceVfx.TryGetTexture("res://Watcher/images/vfx/frost_streak.png", ref _texture);
 		for (int i = 0; i < 15; i++)
 		{
@@ -107,6 +115,13 @@ public class CalmFrostStreakSpawner : Node2D
 	public void StopSpawning()
 	{
 		_stopping = true;
+	}
+
+	public void ResumeSpawning()
+	{
+		_stopping = false;
+		Visible = true;
+		SetProcess(enable: true);
 	}
 
 	public override void _Process(double delta)
@@ -123,7 +138,8 @@ public class CalmFrostStreakSpawner : Node2D
 		}
 		else if (_streaks.Count == 0)
 		{
-			QueueFree();
+			Visible = false;
+			SetProcess(enable: false);
 			return;
 		}
 		for (int num2 = _streaks.Count - 1; num2 >= 0; num2--)
@@ -134,7 +150,8 @@ public class CalmFrostStreakSpawner : Node2D
 			{
 				if (GodotObject.IsInstanceValid(value.Sprite))
 				{
-					value.Sprite.QueueFree();
+					value.Sprite.Visible = false;
+					_spritePool.Push(value.Sprite);
 				}
 				_streaks.RemoveAt(num2);
 			}
@@ -167,9 +184,19 @@ public class CalmFrostStreakSpawner : Node2D
 			StopSpawning();
 			return;
 		}
-		Sprite2D sprite2D = new Sprite2D();
-		sprite2D.Texture = _texture;
-		sprite2D.Material = _mat;
+		Sprite2D sprite2D;
+		bool fromPool = _spritePool.Count > 0;
+		if (fromPool)
+		{
+			sprite2D = _spritePool.Pop();
+			sprite2D.Visible = true;
+		}
+		else
+		{
+			sprite2D = new Sprite2D();
+			sprite2D.Texture = _texture;
+			sprite2D.Material = _mat;
+		}
 		float num = _rng.RandfRange(0.5f, 1f) * _s;
 		sprite2D.Position = new Vector2(_rng.RandfRange(250f, 438f) * _s * (num / _s), _rng.RandfRange(-325f, -125f) * _s);
 		float num2 = _rng.RandfRange(-413f, -288f) * _s;
@@ -184,7 +211,10 @@ public class CalmFrostStreakSpawner : Node2D
 		sprite2D.Rotation = Mathf.Atan2(num3, num2) + (float)Math.PI / 2f;
 		bool flag = _rng.Randf() < 0.2f + (num / _s - 0.5f);
 		sprite2D.ZIndex = ((!flag) ? 1 : (-1));
-		AddChild(sprite2D, forceReadableName: false, InternalMode.Disabled);
+		if (!fromPool)
+		{
+			AddChild(sprite2D, forceReadableName: false, InternalMode.Disabled);
+		}
 		_streaks.Add(new StreakData
 		{
 			Sprite = sprite2D,

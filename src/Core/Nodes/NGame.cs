@@ -624,7 +624,15 @@ public class NGame : Control
 	{
 		_window = GetTree().Root;
 		_window.Connect(Viewport.SignalName.SizeChanged, Callable.From(OnWindowChange));
-		GetTree().ProcessFrame += OnTouchFallbackFrame;
+		if (!MegaCrit.Sts2.Core.Touch.TouchInputAdapter.IsAutoloadActive)
+		{
+			GetTree().ProcessFrame += OnTouchFallbackFrame;
+		}
+		if (MobileDevice.IsMobile && WorldEnvironment?.Environment != null)
+		{
+			WorldEnvironment.Environment.GlowEnabled = false;
+		}
+		MobileRenderOptimizer.OptimizeShadersOnce();
 		ApplySafeArea();
 		this.RemoveChildSafely(WorldEnvironment);
 	}
@@ -976,6 +984,7 @@ public class NGame : Control
 		_window.SetUseFontOversampling(true);
 		_window.OversamplingOverride = ratio;
 		MegaLabel.ClearFittedSizeCache();
+		MegaRichTextLabel.ClearFittedSizeCache();
 		Log.Info($"[Display] Font oversampling: {ratio:0.##}x (canvas {GetViewport().GetVisibleRect().Size} screen {MobileDevice.ScreenSize})");
 	}
 
@@ -1174,6 +1183,10 @@ public class NGame : Control
 	public override void _Notification(int what)
 	{
 		MegaCrit.Sts2.Core.Touch.TouchInputAdapter.FallbackNotification(what);
+		if (what == 1006 || what == 2015 || what == 2017)
+		{
+			MegaCrit.Sts2.Core.Saves.GodotFileIo.FlushAllPendingWrites();
+		}
 		long num = what;
 		if (num == 1006)
 		{
@@ -1300,6 +1313,7 @@ public class NGame : Control
 	public void Relocalize()
 	{
 		MegaLabel.ClearFittedSizeCache();
+		MegaRichTextLabel.ClearFittedSizeCache();
 		if (RootSceneContainer.CurrentScene is NMainMenu)
 		{
 			ReloadMainMenu();
@@ -1409,6 +1423,10 @@ public class NGame : Control
 	public override void _Input(InputEvent inputEvent)
 	{
 		MegaCrit.Sts2.Core.Touch.TouchInputAdapter.FallbackProcessInput(inputEvent);
+		if (MobileDevice.IsTouchOnly && inputEvent is InputEventScreenTouch { Pressed: true } touch)
+		{
+			MegaCrit.Sts2.Core.Nodes.HoverTips.NHoverTipSet.DismissOrphanedTouchTips(touch.Position);
+		}
 		if (inputEvent.IsActionReleased(DebugHotkey.speedUp))
 		{
 			DebugModifyTimescale(0.1);

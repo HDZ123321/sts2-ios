@@ -196,6 +196,8 @@ public class NChooseACardSelectionScreen : Control, IOverlayScreen, IScreenConte
 
 	private Control _inspectPrompt;
 
+	private NCardHolder? _mobilePreviewHolder;
+
 	private NPeekButton _peekButton;
 
 	private readonly TaskCompletionSource<IEnumerable<CardModel>> _completionSource = new TaskCompletionSource<IEnumerable<CardModel>>();
@@ -263,6 +265,11 @@ public class NChooseACardSelectionScreen : Control, IOverlayScreen, IScreenConte
 		_combatPiles.Disable();
 		_combatPiles.Visible = false;
 		_inspectPrompt = GetNode<Control>("%InspectPrompt");
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly)
+		{
+			_inspectPrompt.MouseFilter = MouseFilterEnum.Stop;
+			_inspectPrompt.GuiInput += OnMobileInspectPromptInput;
+		}
 		Vector2 vector = Vector2.Left * (_cards.Count - 1) * 340f * 0.5f;
 		_cardTween = CreateTween().SetParallel();
 		for (int i = 0; i < _cards.Count; i++)
@@ -347,10 +354,39 @@ public class NChooseACardSelectionScreen : Control, IOverlayScreen, IScreenConte
 		}
 		if (Time.GetTicksMsec() - _openedTicks > 350)
 		{
+			if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly && _mobilePreviewHolder != cardHolder)
+			{
+				if (_mobilePreviewHolder != null && GodotObject.IsInstanceValid(_mobilePreviewHolder))
+				{
+					_mobilePreviewHolder.Hitbox.ForceClearTouchFocus();
+					_mobilePreviewHolder.Scale = _mobilePreviewHolder.SmallScale;
+				}
+				_mobilePreviewHolder = cardHolder;
+				cardHolder.Hitbox.KeepTouchFocusOnRelease = true;
+				cardHolder.Scale = Vector2.One * 0.95f;
+				MegaCrit.Sts2.Core.Helpers.MobileHaptics.Selection();
+				return;
+			}
+			cardHolder.Hitbox.KeepTouchFocusOnRelease = false;
+			_mobilePreviewHolder = null;
+			MegaCrit.Sts2.Core.Helpers.MobileHaptics.Light();
 			CardModel cardModel = cardHolder.CardModel;
 			_screenComplete = true;
 			_cardSelected = true;
 			_completionSource.SetResult(new CardModel[1] { cardModel });
+		}
+	}
+
+	private void OnMobileInspectPromptInput(InputEvent inputEvent)
+	{
+		if (!_peekButton.IsPeeking && inputEvent is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left && mb.IsReleased())
+		{
+			NCardHolder? target = _mobilePreviewHolder ?? _cardRow.GetChildren().OfType<NGridCardHolder>().FirstOrDefault();
+			if (target != null && GodotObject.IsInstanceValid(target))
+			{
+				OpenPreviewScreen(target);
+				GetViewport()?.SetInputAsHandled();
+			}
 		}
 	}
 
@@ -417,7 +453,9 @@ public class NChooseACardSelectionScreen : Control, IOverlayScreen, IScreenConte
 
 	private void UpdateControllerIcons()
 	{
-		_inspectPrompt.Modulate = (NControllerManager.Instance.IsUsingDirectionalNavigation ? Colors.White : Colors.Transparent);
+		bool showInspect = NControllerManager.Instance.IsUsingDirectionalNavigation || MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly;
+		_inspectPrompt.Modulate = (showInspect ? Colors.White : Colors.Transparent);
+		_inspectPrompt.GetNode<NHotkeyIcon>("%HotkeyIcon").Visible = !MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly;
 		_inspectPrompt.GetNode<NHotkeyIcon>("%HotkeyIcon").UpdateInput(MegaInput.confirm);
 		_inspectPrompt.GetNode<MegaLabel>("%Label").SetTextAutoSize(new LocString("gameplay_ui", "TO_INSPECT_PROMPT").GetFormattedText());
 	}

@@ -266,7 +266,8 @@ public class NMapShareButton : NButton
 			}
 			string text = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
 			string text2 = "user://map_screenshot_" + text + ".png";
-			Error error = image.SavePng(text2);
+			string sysPath = ProjectSettings.GlobalizePath(text2);
+			Error error = await Task.Run(() => image.SavePng(sysPath));
 			if (error != Error.Ok)
 			{
 				Log.Error($"Error {error}: Failed to save map screenshot to '{text2}'.");

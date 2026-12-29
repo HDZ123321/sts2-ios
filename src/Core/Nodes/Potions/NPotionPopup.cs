@@ -159,6 +159,10 @@ public class NPotionPopup : Control
 
 	private Player? _subscribedPlayer;
 
+	private bool _touchDragArmed;
+
+	private Vector2 _touchPressStartPos;
+
 	private PotionModel? Potion => _holder.Potion?.Model;
 
 	public bool IsUsable => _useButton.IsEnabled;
@@ -192,6 +196,13 @@ public class NPotionPopup : Control
 	public override void _Ready()
 	{
 		base.GlobalPosition = _holder.GlobalPosition + Vector2.Down * _holder.Size.Y * 1.5f + Vector2.Right * _holder.Size * 0.5f + Vector2.Left * base.Size * 0.5f;
+		if (NGame.Instance != null)
+		{
+			Rect2 safe = NGame.Instance.SafeAreaRect;
+			float clampedX = Mathf.Clamp(base.GlobalPosition.X, safe.Position.X + 8f, Mathf.Max(safe.Position.X + 8f, safe.End.X - base.Size.X - 8f));
+			float clampedY = Mathf.Clamp(base.GlobalPosition.Y, safe.Position.Y + 8f, Mathf.Max(safe.Position.Y + 8f, safe.End.Y - base.Size.Y - 8f));
+			base.GlobalPosition = new Vector2(clampedX, clampedY);
+		}
 		_hoverTipBounds = GetNode<Control>("%HoverTipBounds");
 		NHoverTipSet.CreateAndShow(_hoverTipBounds, _holder.Potion.Model.HoverTips, HoverTipAlignment.Right);
 		NHoverTipSet.shouldBlockHoverTips = true;
@@ -300,11 +311,25 @@ public class NPotionPopup : Control
 
 	private void OnUseButtonPressed(NButton _)
 	{
-		TaskHelper.RunSafely(UsePotion());
+		TaskHelper.RunSafely(UsePotion(releaseMouseToTarget: false));
 		Remove();
 	}
 
-	private async Task UsePotion()
+	private bool IsSingleTargetThrowable()
+	{
+		if (Potion == null)
+		{
+			return false;
+		}
+		TargetType targetType = Potion.TargetType;
+		if (targetType == TargetType.AnyEnemy || targetType == TargetType.TargetedNoCreature)
+		{
+			return true;
+		}
+		return Potion.CanThrowAtAlly();
+	}
+
+	private async Task UsePotion(bool releaseMouseToTarget = false)
 	{
 		if (Potion == null)
 		{
@@ -314,7 +339,7 @@ public class NPotionPopup : Control
 		potion.BeforeUse += DisableHolder;
 		try
 		{
-			await _holder.UsePotion();
+			await _holder.UsePotion(releaseMouseToTarget);
 		}
 		finally
 		{
@@ -344,6 +369,32 @@ public class NPotionPopup : Control
 
 	public override void _Input(InputEvent inputEvent)
 	{
+		if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly && !IsMarkedForRemoval && _useButton != null && _useButton.IsEnabled && IsSingleTargetThrowable())
+		{
+			if (inputEvent is InputEventMouseButton { ButtonIndex: MouseButton.Left } touchMb)
+			{
+				if (touchMb.Pressed && _useButton.GetGlobalRect().Grow(12f).HasPoint(touchMb.GlobalPosition))
+				{
+					_touchDragArmed = true;
+					_touchPressStartPos = touchMb.GlobalPosition;
+				}
+				else if (!touchMb.Pressed)
+				{
+					_touchDragArmed = false;
+				}
+			}
+			else if (_touchDragArmed && inputEvent is InputEventMouseMotion touchMotion)
+			{
+				if (touchMotion.GlobalPosition.DistanceSquaredTo(_touchPressStartPos) >= 576f && !_useButton.GetGlobalRect().HasPoint(touchMotion.GlobalPosition))
+				{
+					_touchDragArmed = false;
+					MegaCrit.Sts2.Core.Helpers.MobileHaptics.Light();
+					TaskHelper.RunSafely(UsePotion(releaseMouseToTarget: true));
+					Remove();
+					return;
+				}
+			}
+		}
 		if (inputEvent is InputEventMouseButton { ButtonIndex: var buttonIndex } inputEventMouseButton)
 		{
 			bool flag = (((ulong)(buttonIndex - 1) <= 1uL) ? true : false);

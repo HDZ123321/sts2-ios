@@ -127,7 +127,11 @@ public class NAudioManager : Node
 
 	private static readonly StringName _updateMusicParameterCallback = new StringName("update_music_parameter");
 
+	private static readonly Dictionary _emptyGodotParams = new Dictionary();
+
 	private Node _audioNode;
+
+	private bool _fmodAvailable = true;
 
 	/// <summary>
 	/// Players used for the handful of sound effects that ship as a Godot resource instead of an
@@ -145,6 +149,7 @@ public class NAudioManager : Node
 	public override void _EnterTree()
 	{
 		_audioNode = GetNode<Node>("Proxy");
+		_fmodAvailable = ClassDB.ClassExists("FmodServer");
 	}
 
 	/// <summary>
@@ -155,7 +160,7 @@ public class NAudioManager : Node
 	/// <param name="usesLoopParam">Whether on not the event uses our standard "loop" parameter to end the loop.</param>
 	public void PlayLoop(string path, bool usesLoopParam)
 	{
-		if (!TestMode.IsOn)
+		if (!TestMode.IsOn && _fmodAvailable)
 		{
 			_audioNode.Call(_playLoop, path, usesLoopParam);
 		}
@@ -167,7 +172,7 @@ public class NAudioManager : Node
 	/// <param name="path"></param>
 	public void StopLoop(string path)
 	{
-		if (!TestMode.IsOn)
+		if (!TestMode.IsOn && _fmodAvailable)
 		{
 			_audioNode.Call(_stopLoop, path);
 		}
@@ -175,7 +180,7 @@ public class NAudioManager : Node
 
 	public void SetParam(string path, string param, float value)
 	{
-		if (!TestMode.IsOn)
+		if (!TestMode.IsOn && _fmodAvailable)
 		{
 			_audioNode.Call(_setParam, path, param, value);
 		}
@@ -183,7 +188,7 @@ public class NAudioManager : Node
 
 	public void StopAllLoops()
 	{
-		if (!TestMode.IsOn)
+		if (!TestMode.IsOn && _fmodAvailable)
 		{
 			_audioNode.Call(_stopAllLoops);
 		}
@@ -195,8 +200,13 @@ public class NAudioManager : Node
 		{
 			return;
 		}
-		if (PlayGodotStream(path, volume))
+		if (PlayGodotStream(path, volume) || !_fmodAvailable)
 		{
+			return;
+		}
+		if (parameters == null || parameters.Count == 0)
+		{
+			_audioNode.Call(_playOneShot, path, _emptyGodotParams, volume);
 			return;
 		}
 		Dictionary dictionary = new Dictionary();
@@ -211,7 +221,11 @@ public class NAudioManager : Node
 	{
 		if (!TestMode.IsOn)
 		{
-			PlayOneShot(path, new System.Collections.Generic.Dictionary<string, float>(), volume);
+			if (PlayGodotStream(path, volume) || !_fmodAvailable)
+			{
+				return;
+			}
+			_audioNode.Call(_playOneShot, path, _emptyGodotParams, volume);
 		}
 	}
 

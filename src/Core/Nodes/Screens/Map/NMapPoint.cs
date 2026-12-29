@@ -176,6 +176,8 @@ public abstract class NMapPoint : NButton
 
 	protected NMapScreen _screen;
 
+	private static NMapPoint? _activeTouchHistoryPoint;
+
 	protected abstract Color TraveledColor { get; }
 
 	protected abstract Color UntravelableColor { get; }
@@ -346,6 +348,15 @@ public abstract class NMapPoint : NButton
 		MapPointHistoryEntry historyEntryFor = _runState.GetHistoryEntryFor(new MapLocation(Point.coord, _runState.CurrentActIndex));
 		if (historyEntryFor != null)
 		{
+			if (MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly)
+			{
+				if (_activeTouchHistoryPoint != null && _activeTouchHistoryPoint != this && GodotObject.IsInstanceValid(_activeTouchHistoryPoint))
+				{
+					_activeTouchHistoryPoint.ForceClearTouchFocus();
+				}
+				_activeTouchHistoryPoint = this;
+				KeepTouchFocusOnRelease = true;
+			}
 			int num = Point.coord.row + 1;
 			for (int i = 0; i < _runState.MapPointHistory.Count - 1; i++)
 			{
@@ -361,6 +372,11 @@ public abstract class NMapPoint : NButton
 
 	protected override void OnUnfocus()
 	{
+		KeepTouchFocusOnRelease = false;
+		if (_activeTouchHistoryPoint == this)
+		{
+			_activeTouchHistoryPoint = null;
+		}
 		_controllerSelectionReticle.OnDeselect();
 		NHoverTipSet.Remove(this);
 	}

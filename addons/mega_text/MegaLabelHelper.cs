@@ -21,6 +21,14 @@ public static class MegaLabelHelper
 
 	private static readonly List<BbcodeObject> _cachedBbcodeObjects = new List<BbcodeObject>();
 
+	private static readonly Stack<string> _cachedParseStack = new Stack<string>(8);
+
+	private static readonly StringBuilder _cachedParseBuilder = new StringBuilder(256);
+
+	private static readonly Stack<string> _cachedEstimateStack = new Stack<string>(8);
+
+	private static readonly Dictionary<string, Vector2> _cachedInlineImageSizes = new Dictionary<string, Vector2>(32, StringComparer.Ordinal);
+
 	/// <summary>
 	/// This is the result of a very long investigation into what I believe is ultimately a Godot bug. Here's an
 	/// explanation of the issue for future reference.
@@ -59,9 +67,11 @@ public static class MegaLabelHelper
 	public static List<BbcodeObject> ParseBbcode(string bbcode)
 	{
 		_cachedBbcodeObjects.Clear();
+		_cachedParseStack.Clear();
+		_cachedParseBuilder.Clear();
 		BbcodeParsingState bbcodeParsingState = BbcodeParsingState.NotInTag;
-		Stack<string> stack = new Stack<string>();
-		StringBuilder stringBuilder = new StringBuilder();
+		Stack<string> stack = _cachedParseStack;
+		StringBuilder stringBuilder = _cachedParseBuilder;
 		for (int i = 0; i < bbcode.Length; i++)
 		{
 			if (bbcode[i] == '[' && bbcodeParsingState == BbcodeParsingState.NotInTag)
@@ -176,10 +186,12 @@ public static class MegaLabelHelper
 		paragraph.Clear();
 		paragraph.Direction = TextServer.Direction.Auto;
 		paragraph.Orientation = TextServer.Orientation.Horizontal;
-		Stack<string> stack = new Stack<string>();
+		_cachedEstimateStack.Clear();
+		Stack<string> stack = _cachedEstimateStack;
 		int num = 0;
-		foreach (BbcodeObject obj in objs)
+		for (int i = 0; i < objs.Count; i++)
 		{
+			BbcodeObject obj = objs[i];
 			if (obj.type == BbcodeObjectType.BeginTag)
 			{
 				stack.Push(obj.tag);
@@ -193,8 +205,16 @@ public static class MegaLabelHelper
 				if (stack.TryPeek(out var result) && result == "img")
 				{
 					string text = obj.text;
-					Texture2D texture2D = PreloadManager.Cache.GetTexture2D(text);
-					paragraph.AddObject(num, texture2D.GetSize(), InlineAlignment.Center);
+					if (!_cachedInlineImageSizes.TryGetValue(text, out Vector2 imgSize))
+					{
+						Texture2D texture2D = PreloadManager.Cache.GetTexture2D(text);
+						imgSize = texture2D?.GetSize() ?? Vector2.Zero;
+						if (imgSize != Vector2.Zero && _cachedInlineImageSizes.Count < 256)
+						{
+							_cachedInlineImageSizes[text] = imgSize;
+						}
+					}
+					paragraph.AddObject(num, imgSize, InlineAlignment.Center);
 					num++;
 				}
 				else

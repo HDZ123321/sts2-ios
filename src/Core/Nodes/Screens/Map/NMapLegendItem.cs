@@ -91,6 +91,8 @@ public class NMapLegendItem : NButton
 
 	private MapPointType _pointType;
 
+	private static NMapLegendItem? _activeTouchLegendItem;
+
 	public override void _Ready()
 	{
 		ConnectSignals();
@@ -148,8 +150,34 @@ public class NMapLegendItem : NButton
 		NMapScreen.Instance.HighlightPointType(_pointType);
 	}
 
+	protected override void OnRelease()
+	{
+		base.OnRelease();
+		if (!MegaCrit.Sts2.Core.Helpers.MobileDevice.IsTouchOnly)
+		{
+			return;
+		}
+		if (_activeTouchLegendItem == this && KeepTouchFocusOnRelease)
+		{
+			_activeTouchLegendItem = null;
+			ForceClearTouchFocus();
+			return;
+		}
+		if (_activeTouchLegendItem != null && _activeTouchLegendItem != this && GodotObject.IsInstanceValid(_activeTouchLegendItem))
+		{
+			_activeTouchLegendItem.ForceClearTouchFocus();
+		}
+		_activeTouchLegendItem = this;
+		KeepTouchFocusOnRelease = true;
+	}
+
 	protected override void OnUnfocus()
 	{
+		KeepTouchFocusOnRelease = false;
+		if (_activeTouchLegendItem == this)
+		{
+			_activeTouchLegendItem = null;
+		}
 		_scaleDownTween = CreateTween().SetParallel();
 		_scaleDownTween.TweenProperty(_icon, "scale", Vector2.One, 0.5).From(_hoverScale).SetEase(Tween.EaseType.Out)
 			.SetTrans(Tween.TransitionType.Expo);

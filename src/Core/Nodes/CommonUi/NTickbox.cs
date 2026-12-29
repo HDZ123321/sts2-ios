@@ -183,6 +183,8 @@ public class NTickbox : NButton
 
 	private ToggledEventHandler backing_Toggled;
 
+	protected override float MaxTouchTargetGrowthRatio => 1.5f;
+
 	public bool IsTicked
 	{
 		get
